@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Panel from './Panel'
 import { readRules, saveRules, resetRules, readGoals, saveGoals } from '../settings'
 import { vo2FromIntervals, intervalRange, vdotFromRace, paceForVo2max, paceLabel } from '../vo2Estimate'
-import { VO2_PROFILE, VO2_BASELINE, VO2_SUMMER, VO2_RACES, readVo2Sessions, saveVo2Session, removeVo2Session, parseEfforts } from '../vo2Log'
+import { VO2_PROFILE, VO2_BASELINE, VO2_SUMMER, VO2_SIX_DEC, VO2_RACES, readVo2Sessions, saveVo2Session, removeVo2Session, parseEfforts } from '../vo2Log'
 import {
   RACES,
   MONTH_TARGETS,
@@ -67,14 +67,16 @@ function Vo2Score() {
   const [text, setText] = useState('')
   const [date, setDate] = useState(localToday())
   const [msg, setMsg] = useState('')
-  const all = [VO2_SUMMER, VO2_BASELINE, ...sessions].map((s) => {
+  const all = [VO2_SUMMER, VO2_BASELINE, VO2_SIX_DEC, ...sessions].map((s) => {
     const est = vo2FromIntervals(s.efforts, VO2_PROFILE)
     const range = intervalRange(s.efforts, VO2_PROFILE)
     return { ...s, est, range }
   })
   const latest = all[all.length - 1]
-  const hrr = latest.est ? latest.est.hrr : 0.93
-  const nextScore = latest.est ? Math.floor(latest.est.vo2max + 0.05) + 1 : 50
+  const garminLatest = [...all].reverse().find((s) => s.garmin != null) || VO2_BASELINE
+  const basis = [...all].reverse().find((s) => !s.noTarget) || latest // the target follows the latest steady session
+  const hrr = basis.est ? basis.est.hrr : 0.93
+  const nextScore = basis.est ? Math.floor(basis.est.vo2max + 0.05) + 1 : 50
 
   function add() {
     const { efforts, bad } = parseEfforts(text)
@@ -97,8 +99,8 @@ function Vo2Score() {
         </div>
         <div className="metric-box">
           <div className="label">Garmin</div>
-          <div className="value">{VO2_BASELINE.garmin}</div>
-          <div className="sub">22 Nov</div>
+          <div className="value">{garminLatest.garmin}</div>
+          <div className="sub">{formatDate(garminLatest.date)}</div>
         </div>
       </div>
       <div className="metric-box" style={{ margin: '8px 0' }}>
@@ -151,7 +153,7 @@ function Vo2Score() {
 
       <div className="dim-label" style={{ marginTop: 12 }}>Log a session</div>
       <div style={{ fontSize: 12, color: 'var(--chalk-dim)', margin: '4px 0' }}>
-        One line per hard effort: distance in metres, time, average heart rate. Example: 1000 4:09 174. Use each effort's lap on the watch.
+        One line per hard effort: distance in metres, time, heart rate. Use the heart rate of the last minute of the effort (the average runs low when you start from a low heart rate). Example: 1000 4:09 174. Use each effort's lap on the watch.
       </div>
       <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ marginBottom: 6 }} />
       <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={'1000 4:09 174\n1000 4:05 176'} style={{ width: '100%' }} />

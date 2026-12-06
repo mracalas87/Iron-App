@@ -3,7 +3,7 @@
 
 export const VO2_PROFILE = {
   restingHr: 42, // lowest typical resting heart rate, Garmin, Nov 2026
-  maxHr: 183 // highest heart rate seen in a hard effort (Garmin history)
+  maxHr: 184 // highest heart rate seen in a hard effort (184 on 6 Dec 2026)
 }
 
 // Baseline 4 x 4 on Sun 22 Nov 2026, from the watch's second-by-second data. The efforts were set by
@@ -31,6 +31,23 @@ export const VO2_SUMMER = {
     { distanceM: 990, seconds: 229, avgHr: 174 },
     { distanceM: 986, seconds: 264, avgHr: 173 },
     { distanceM: 995, seconds: 250, avgHr: 172 }
+  ]
+}
+
+// The first Norwegian workout run from the watch, Sun 6 Dec 2026: four efforts of 1 km set by distance (3:48 to 3:55
+// per km), 3 min recoveries that were mostly walking, so heart rate fell to about 120 and each effort started low.
+// Heart rate lags pace, so the whole-effort average is too low here: the heart rate used is the last minute of each
+// effort. noTarget: this session does not move the next-run target (the target waits for a steadier session).
+export const VO2_SIX_DEC = {
+  date: '2026-12-06',
+  garmin: 50,
+  noTarget: true,
+  note: 'Norwegian workout, efforts of 1 km at 3:48 to 3:55; heart rate shown is the last minute of each effort (it lagged, starting from about 120)',
+  efforts: [
+    { distanceM: 999, seconds: 228, avgHr: 180 },
+    { distanceM: 998, seconds: 228, avgHr: 169 },
+    { distanceM: 995, seconds: 234, avgHr: 162 },
+    { distanceM: 1000, seconds: 232, avgHr: 178 }
   ]
 }
 
