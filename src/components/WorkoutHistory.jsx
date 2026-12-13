@@ -12,20 +12,15 @@ import {
 } from '../db'
 import WorkoutEditor, { canSaveWorkout, cleanWorkout } from './WorkoutEditor'
 import ExercisesByCategory from './ExercisesByCategory'
+import { usePaged, Pager } from './Pager'
 import { readCachedWeightSessions, clock } from '../weights'
 
 function ModeToggle({ mode, setMode }) {
   return (
-    <div className="chip-row" style={{ marginBottom: 12 }}>
-      <button className={`chip${mode === 'sessions' ? ' active' : ''}`} onClick={() => setMode('sessions')}>
-        Workouts
-      </button>
-      <button className={`chip${mode === 'bodypart' ? ' active' : ''}`} onClick={() => setMode('bodypart')}>
-        By body part
-      </button>
-      <button className={`chip${mode === 'runs' ? ' active' : ''}`} onClick={() => setMode('runs')}>
-        Runs
-      </button>
+    <div className="seg three small">
+      <button className={mode === 'sessions' ? 'active' : ''} onClick={() => setMode('sessions')}>Workouts</button>
+      <button className={mode === 'bodypart' ? 'active' : ''} onClick={() => setMode('bodypart')}>Body part</button>
+      <button className={mode === 'runs' ? 'active' : ''} onClick={() => setMode('runs')}>Runs</button>
     </div>
   )
 }
@@ -65,6 +60,9 @@ export default function WorkoutHistory({ onRepeat }) {
   // Morning heart-rate blocks from the Garmin data saved on this phone; matched to workouts by date.
   const [blocks] = useState(readCachedWeightSessions)
   const blockFor = (date) => blocks.find((b) => b.date === date) || null
+  const list = usePaged(workouts, 6)
+  const runList = usePaged(runs, 6)
+  const exList = usePaged(selected ? selected.exercises : [], 3)
 
   useEffect(() => {
     syncRunsFromGarminCache().then(refresh)
@@ -127,30 +125,25 @@ export default function WorkoutHistory({ onRepeat }) {
   if (editDraft) {
     const canSave = canSaveWorkout(editDraft)
     return (
-      <div>
-        <button className="btn-ghost" onClick={cancelEdit}>
-          ← Cancel
-        </button>
-        <h2 style={{ fontFamily: 'var(--mono)', fontSize: 17, margin: '4px 0 12px' }}>
-          {editingId ? 'Edit workout' : 'Copy workout'}
-        </h2>
-        <WorkoutEditor workout={editDraft} setWorkout={setEditDraft} />
-        <button
-          className="btn btn-primary"
-          disabled={!canSave}
-          onClick={handleSaveEdit}
-          style={{ opacity: canSave ? 1 : 0.4 }}
-        >
-          Save changes
-        </button>
-      </div>
+      <WorkoutEditor
+        workout={editDraft}
+        setWorkout={setEditDraft}
+        footer={
+          <div className="btn-row">
+            <button className="btn btn-secondary" onClick={cancelEdit}>Cancel</button>
+            <button className="btn btn-primary" disabled={!canSave} onClick={handleSaveEdit}>
+              {editingId ? 'Save changes' : 'Save copy'}
+            </button>
+          </div>
+        }
+      />
     )
   }
 
   // ---- Browsing exercise history by body part ----
   if (mode === 'bodypart') {
     return (
-      <div>
+      <div className="fill">
         <ModeToggle mode={mode} setMode={setMode} />
         <ExercisesByCategory />
       </div>
@@ -160,138 +153,90 @@ export default function WorkoutHistory({ onRepeat }) {
   // ---- Run log ----
   if (mode === 'runs') {
     return (
-      <div>
+      <div className="fill">
         <ModeToggle mode={mode} setMode={setMode} />
         {runs.length === 0 ? (
-          <div className="empty-state">
-            <div className="mark">—</div>
-            <p>No runs yet. Runs come from Garmin: tap Refresh on Home.</p>
-          </div>
+          <div className="empty-state"><p>No runs yet. Runs come from Garmin: tap Refresh on Home.</p></div>
         ) : (
-          <div className="card" style={{ padding: 4 }}>
-            {runs.map((r) => (
-              <div
-                key={r.id}
-                className="exercise-list-item"
-                style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2, cursor: 'default' }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                  <span style={{ fontWeight: 600 }}>{r.distanceKm}km</span>
-                  <span className="category">{formatDate(r.date)}</span>
+          <div className="card list-card">
+            {runList.items.map((r) => (
+              <div key={r.id} className="list-row">
+                <div className="list-main">
+                  <b>{r.distanceKm} km</b>
+                  <span>{r.durationMin} min · {formatPace(r.distanceKm, r.durationMin)}</span>
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--chalk-dim)' }}>
-                  {r.durationMin} min · {formatPace(r.distanceKm, r.durationMin)}
-                  {r.notes ? ` · ${r.notes}` : ''}
-                  {r.garminId != null ? ' · Garmin' : ''}
-                </div>
-                <button
-                  className="btn-ghost"
-                  style={{ color: 'var(--danger)', padding: '4px 0' }}
-                  onClick={() => handleDeleteRun(r.id)}
-                >
-                  Delete
-                </button>
+                <span className="list-side">{formatDate(r.date)}</span>
+                <button type="button" className="key" aria-label={`Delete run of ${formatDate(r.date)}`} onClick={() => handleDeleteRun(r.id)}>✕</button>
               </div>
             ))}
           </div>
         )}
+        <Pager {...runList} />
       </div>
     )
   }
 
   if (workouts.length === 0) {
     return (
-      <div className="empty-state">
+      <div className="fill">
         <ModeToggle mode={mode} setMode={setMode} />
-        <div className="mark">—</div>
-        <p>No workouts recorded yet. Start on the Log tab.</p>
+        <div className="empty-state"><p>No workouts recorded yet. Start on the Log tab.</p></div>
       </div>
     )
   }
 
   // ---- Workout detail ----
   if (selected) {
+    const hr = blockFor(selected.date)
     return (
-      <div>
-        <button className="btn-ghost" onClick={() => setSelected(null)}>
-          ← All workouts
-        </button>
-        <h2 style={{ fontFamily: 'var(--mono)', fontSize: 17, margin: '4px 0 2px' }}>
-          {selected.title}
-        </h2>
-        <div style={{ fontSize: 13, color: 'var(--chalk-dim)', marginBottom: 8 }}>
-          {formatDate(selected.date)}
-          {blockFor(selected.date) &&
-            ` · heart rate up ${clock(blockFor(selected.date).start)}-${clock(blockFor(selected.date).end)}, peak ${blockFor(selected.date).peak} bpm`}
-        </div>
-        {selected.muscleGroups && selected.muscleGroups.length > 0 && (
-          <div className="chip-row" style={{ marginBottom: 12 }}>
-            {selected.muscleGroups.map((g) => (
-              <span key={g} className="chip active" style={{ cursor: 'default' }}>
-                {g}
-              </span>
-            ))}
+      <div className="fill">
+        <div className="detail-head">
+          <button type="button" className="key" aria-label="Back to all workouts" onClick={() => setSelected(null)}>‹</button>
+          <div>
+            <div className="detail-title">{selected.title}</div>
+            <div className="detail-sub">
+              {formatDate(selected.date)}
+              {hr && ` · HR up ${clock(hr.start)}-${clock(hr.end)}, peak ${hr.peak}`}
+            </div>
           </div>
-        )}
-
-        {selected.exercises.map((ex, idx) => (
-          <div className="card" key={idx}>
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>{ex.exerciseName}</div>
-            {ex.sets.map((s, i) => (
-              <div key={i} style={{ fontFamily: 'var(--mono)', fontSize: 14, color: 'var(--chalk-dim)', padding: '2px 0' }}>
-                {s.reps} reps × {s.weight}kg
+        </div>
+        <div className="card list-card">
+          {exList.items.map((ex, idx) => (
+            <div className="list-row" key={idx}>
+              <div className="list-main">
+                <b>{ex.exerciseName}</b>
+                <span>{ex.sets.map((x) => `${x.reps}×${x.weight}`).join('  ')}</span>
               </div>
-            ))}
-          </div>
-        ))}
-
-        <button className="btn btn-primary" onClick={() => handleRepeat(selected)}>
-          Repeat this workout
-        </button>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-          <button className="btn btn-secondary" onClick={() => startEdit(selected)}>
-            Edit
-          </button>
-          <button className="btn btn-secondary" onClick={() => startCopy(selected)}>
-            Copy
-          </button>
+            </div>
+          ))}
         </div>
-
-        <button
-          className="btn-ghost"
-          style={{ color: 'var(--danger)', display: 'block', margin: '12px auto 0' }}
-          onClick={() => handleDelete(selected.id)}
-        >
-          Delete workout
-        </button>
+        <Pager {...exList} />
+        <button className="btn btn-primary" onClick={() => handleRepeat(selected)}>Repeat this workout</button>
+        <div className="btn-row">
+          <button className="btn btn-secondary" onClick={() => startEdit(selected)}>Edit</button>
+          <button className="btn btn-secondary" onClick={() => startCopy(selected)}>Copy</button>
+          <button className="btn btn-secondary danger" onClick={() => handleDelete(selected.id)}>Delete</button>
+        </div>
       </div>
     )
   }
 
   // ---- Workout list ----
   return (
-    <div>
+    <div className="fill">
       <ModeToggle mode={mode} setMode={setMode} />
-      <div className="card" style={{ padding: 4 }}>
-        {workouts.map((w) => (
-          <button
-            key={w.id}
-            className="exercise-list-item"
-            onClick={() => setSelected(w)}
-            style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-              <span style={{ fontWeight: 600 }}>{w.title}</span>
-              <span className="category">{formatDate(w.date)}</span>
+      <div className="card list-card">
+        {list.items.map((w) => (
+          <button key={w.id} className="list-row" onClick={() => setSelected(w)}>
+            <div className="list-main">
+              <b>{w.title}</b>
+              <span>{w.exercises.length} exercise{w.exercises.length !== 1 ? 's' : ''} · {workoutVolume(w)} kg</span>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--chalk-dim)' }}>
-              {w.exercises.length} exercise{w.exercises.length !== 1 ? 's' : ''} · {workoutVolume(w)}kg volume
-              {blockFor(w.date) && ` · ${clock(blockFor(w.date).start)}-${clock(blockFor(w.date).end)}`}
-            </div>
+            <span className="list-side">{formatDate(w.date)}</span>
           </button>
         ))}
       </div>
+      <Pager {...list} />
     </div>
   )
 }

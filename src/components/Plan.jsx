@@ -212,7 +212,7 @@ const LEVEL_NOTE = {
   competitive: 'Competitive: chase a time. Structured quality sessions and pacing targets, still fitted around your life.'
 }
 
-// What he is aiming for. The coach reads these and adjusts the plan around them.
+// What he is aiming for, shown with the plan.
 function GoalsEditor({ goals, setGoals }) {
   const set = (patch) => setGoals(saveGoals(patch))
   const levels = [
@@ -249,7 +249,7 @@ function GoalsEditor({ goals, setGoals }) {
         ]}
         onChange={(v) => set({ period: v })}
       />
-      <div className="rules-note">The coach plans around these and the race dates. Change them whenever your life changes.</div>
+      <div className="rules-note">Change these whenever your life changes.</div>
     </div>
   )
 }
@@ -273,7 +273,7 @@ function Stepper({ label, value, min, max, unit, onChange }) {
   )
 }
 
-// The rules that can be changed, and a box for his own rules in words, which the coach follows.
+// The rules that can be changed, and a box for his own notes.
 function RulesEditor() {
   const [rules, setRules] = useState(readRules)
   const set = (patch) => setRules(saveRules(patch))
@@ -308,12 +308,12 @@ function RulesEditor() {
         <input type="checkbox" checked={rules.keyRunNoLift} onChange={(e) => set({ keyRunNoLift: e.target.checked })} />
         No lifting on a race-rhythm run day
       </label>
-      <div className="dim-label" style={{ marginTop: 14 }}>Your own rules, in words (the coach follows these)</div>
+      <div className="dim-label" style={{ marginTop: 14 }}>Your own notes</div>
       <textarea
         rows={4}
         maxLength={800}
         value={rules.custom}
-        placeholder="For example: never lift legs on a Monday. I swim with my daughter on Sundays."
+        placeholder="For example: never lift legs on a Monday."
         onChange={(e) => set({ custom: e.target.value })}
       />
       <div className="rules-note">Changes apply the next time you open Home. Race and taper rules stay as they are.</div>
@@ -460,7 +460,7 @@ export default function Plan() {
         <RuleList rules={LIFTING_RULES} />
       </Panel>
 
-      <Panel id="apprules" icon="details" title="App rules" summary="How the app and coach decide" {...back}>
+      <Panel id="apprules" icon="details" title="App rules" summary="How the app decides" {...back}>
         <RuleList rules={APP_RULES} />
         <RulesEditor />
       </Panel>

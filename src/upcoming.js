@@ -5,10 +5,11 @@
 // morning heart-rate blocks since. Your rules are applied on top: nothing that would
 // clash with the long run, race, swim or ride gets scheduled, and a lift that cannot go
 // on a day is moved to the next day it can, not dropped.
-import { currentPhase, monthTarget, RACES, SWIM_RIDE_FROM, getSessions, getMoves, getRules, carryMissed, doneEarly, SWIM_SESSIONS, RIDE_FROM } from './plan'
+import { currentPhase, monthTarget, RACES, SWIM_RIDE_FROM, getSessions, getMoves, getRules, carryMissed, doneEarly, SWIM_SESSIONS, RIDE_FROM, swimAvailable } from './plan'
 
 const CYCLE = ['Shoulders', 'Back', 'Legs', 'Chest', 'Arms', 'Off']
 const OFF = 5
+const ORDER = [0, 3, 2, 1, 4] // the order the lifts come round: shoulders, chest, legs, back, arms
 const GROUP_TOKEN = { Shoulders: 0, Back: 1, Quads: 2, Hamstrings: 2, Chest: 3, Biceps: 4, Triceps: 4 }
 const EASY_HR = 148
 
@@ -86,7 +87,7 @@ function rideText(d, lastRideKm) {
 
 // today: ISO date. nowHour: local hour, used to tell whether today's lift is still to come.
 // weightDates: Set of dates with a morning heart-rate block. rides: [{ date, km }].
-export function buildUpcoming({ today, nowHour = 12, workouts, weightDates, runs, rides = [], swims = [], loadTypes = new Map(), strain = 'steady', coach = { notes: {}, rest: {}, sessions: {} }, days = 7 }) {
+export function buildUpcoming({ today, nowHour = 12, workouts, weightDates, runs, rides = [], swims = [], loadTypes = new Map(), strain = 'steady', days = 7 }) {
   const lifted = (d) => weightDates.has(d) || workouts.some((w) => w.date === d)
   const logged = workouts
     .map((w) => {
@@ -152,10 +153,6 @@ export function buildUpcoming({ today, nowHour = 12, workouts, weightDates, runs
       if (!legsBlocked.has(addDays(d, -1))) legsBlocked.set(addDays(d, -1), 'VO2 session tomorrow')
     }
   }
-  // Days the coach made full rest days (shown on Today with an Undo).
-  for (const [d, reason] of Object.entries(coach.rest || {})) {
-    if (d > today && d <= end) forcedOff.set(d, `rest day (coach): ${reason}`)
-  }
   // The day a run was moved away from is a full rest day: no lifting and no run.
   for (const [from, to] of Object.entries(moves)) {
     if (from >= today && from <= end) forcedOff.set(from, `full rest day, run moved to ${label(to)}`)
@@ -186,9 +183,8 @@ export function buildUpcoming({ today, nowHour = 12, workouts, weightDates, runs
     if (token === 2 && legsBlocked.has(d)) return false
     if (d >= SWIM_RIDE_FROM) {
       const w = dow(d)
-      if (w === 1 && [0, 1, 3].includes(token)) return false // swim tomorrow: no chest, back, shoulders
-      if (w === 2 && ![2, 4].includes(token)) return false // swim tonight: legs or arms only
-      if ([4, 5, 6].includes(w) && token === 2 && d >= RIDE_FROM) return false // Saturday ride (once the bike is back): no legs Thu to Sat
+      if (w === 1 && swimAvailable(addDays(d, 1)) && [0, 1, 3].includes(token)) return false // swim tomorrow: no chest, back, shoulders
+      if (w === 2 && swimAvailable(d) && ![2, 4].includes(token)) return false // swim tonight: legs or arms only
     }
     return true
   }
@@ -198,7 +194,7 @@ export function buildUpcoming({ today, nowHour = 12, workouts, weightDates, runs
     const w = dow(d)
     if (w === 1) return 'swim tomorrow'
     if (w === 2) return 'swim tonight'
-    return 'Saturday ride'
+    return 'recovery'
   }
 
   // ---- where the cycle stands ----
@@ -212,7 +208,7 @@ export function buildUpcoming({ today, nowHour = 12, workouts, weightDates, runs
   let cycleDue = []
   let lastTok = null
   const liftDays = new Set()
-  const rank = (t) => (t - ((lastTok ?? -1) + 1) + 5) % 5
+  const rank = (t) => (ORDER.indexOf(t) - (ORDER.indexOf(lastTok) + 1) + 5) % 5
   const byOldest = () =>
     [0, 1, 2, 3, 4]
       .filter((t) => getRules().activeLifts.includes(t))
@@ -283,7 +279,7 @@ export function buildUpcoming({ today, nowHour = 12, workouts, weightDates, runs
   // the Wednesday), the same session is due on Thursday instead. Returns the text for a date, or null.
   const swamOn = (a, b) => swims.some((x) => x.date >= a && x.date <= b)
   const swimFor = (d) => {
-    if (d < SWIM_RIDE_FROM) return null
+    if (d < SWIM_RIDE_FROM || !swimAvailable(d)) return null
     const w = dow(d)
     if (w === 2) return `${SWIM_SESSIONS[d] || swimText(d)}, 5-6pm`
     if (w === 4) {
@@ -332,7 +328,7 @@ export function buildUpcoming({ today, nowHour = 12, workouts, weightDates, runs
       const movedFrom = Object.keys(moves).find((f) => moves[f] === d)
       if (longRuns.has(d)) row.cardio.push({ kind: 'Run', text: sessions[d] || longRuns.get(d) })
       else if (sessions[d] && ranEarly.has(d)) row.note = row.note ? `${row.note}. Run done early` : 'Run done early, none today'
-      else if (sessions[d] && !(forcedOff.get(d) || '').startsWith('recovery trend') && !(forcedOff.get(d) || '').startsWith('rest day (coach)')) {
+      else if (sessions[d] && !(forcedOff.get(d) || '').startsWith('recovery trend')) {
         row.cardio.push({ kind: 'Run', text: sessions[d], movable: !movedFrom, movedFrom, carriedFrom: carry.carried[d], date: d })
       }
       // Two runs a week only (the VO2 sessions): no easy or recovery run is ever added on an off day.
@@ -343,9 +339,6 @@ export function buildUpcoming({ today, nowHour = 12, workouts, weightDates, runs
         else if (dow(d) === 6 && d >= RIDE_FROM) row.cardio.push({ kind: 'Ride', text: rideText(d, lastRideKm) })
       }
     }
-    // extra sessions Andy accepted from the coach, and the coach's notes for the day
-    for (const s of Object.values(coach.sessions || {})) if (s.date === d) row.cardio.push({ kind: s.kind, text: s.text, coach: true })
-    if (coach.notes && coach.notes[d]) row.note = row.note ? `${row.note}. Coach: ${coach.notes[d]}` : `Coach: ${coach.notes[d]}`
     const movedAway = Object.keys(moves).find((f) => f === d)
     if (movedAway) row.undoMove = movedAway
     rows.push(row)

@@ -1,11 +1,11 @@
-// A colour for each muscle group tile (Lift tab).
+// The accent for each muscle group (Lift tab). One orange, to match the hardware keys.
 export const GROUP_STYLE = {
-  Shoulders: { colour: '#f7b266' },
-  Chest: { colour: '#f4717f' },
-  Back: { colour: '#7fd4ee' },
-  Quads: { colour: '#7fe39a' },
-  Hamstrings: { colour: '#6fe0cf' },
-  Biceps: { colour: '#c4b0f5' },
-  Triceps: { colour: '#f3a0e8' },
-  Abs: { colour: '#f9d94c' }
+  Shoulders: { colour: '#e2601f' },
+  Chest: { colour: '#e2601f' },
+  Back: { colour: '#e2601f' },
+  Quads: { colour: '#e2601f' },
+  Hamstrings: { colour: '#e2601f' },
+  Biceps: { colour: '#e2601f' },
+  Triceps: { colour: '#e2601f' },
+  Abs: { colour: '#e2601f' }
 }

@@ -34,7 +34,7 @@ export default function App() {
         </h1>
       </header>
 
-      <main className="app-content">
+      <main className={`app-content${tab === 'lift' ? ' fit' : ''}`}>
         {tab === 'home' && <Home activeWorkout={activeWorkout} onOpenLog={openLog} resetTick={homeTick} />}
         {tab === 'lift' && (
           <Lift

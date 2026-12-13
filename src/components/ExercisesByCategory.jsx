@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listExercises, exerciseHistory, updateExerciseCategory, CATEGORIES } from '../db'
+import { usePaged, Pager } from './Pager'
 
 function formatDate(iso) {
   const d = new Date(iso + 'T00:00:00')
@@ -11,6 +12,8 @@ export default function ExercisesByCategory() {
   const [category, setCategory] = useState(null)
   const [selectedExercise, setSelectedExercise] = useState(null)
   const [history, setHistory] = useState([])
+  const past = usePaged(history, 4)
+  const inCategory = usePaged(exercises.filter((x) => x.category === category), 6)
 
   useEffect(() => {
     refreshExercises()
@@ -35,117 +38,70 @@ export default function ExercisesByCategory() {
   // ---- Exercise history detail ----
   if (selectedExercise) {
     return (
-      <div>
-        <button
-          className="btn-ghost"
-          onClick={() => {
-            setSelectedExercise(null)
-            setHistory([])
-          }}
-        >
-          ← {category}
-        </button>
-        <h2 style={{ fontFamily: 'var(--mono)', fontSize: 17, margin: '4px 0 12px' }}>
-          {selectedExercise.name}
-        </h2>
+      <div className="fill">
+        <div className="detail-head">
+          <button type="button" className="key" aria-label={`Back to ${category}`} onClick={() => { setSelectedExercise(null); setHistory([]) }}>‹</button>
+          <div className="detail-title">{selectedExercise.name}</div>
+        </div>
         {history.length === 0 ? (
-          <div className="empty-state">
-            <p>No history yet for this exercise.</p>
-          </div>
+          <div className="empty-state"><p>No history yet for this exercise.</p></div>
         ) : (
-          history.map((entry, i) => (
-            <div className="card" key={i}>
-              <div style={{ fontSize: 13, color: 'var(--chalk-dim)', marginBottom: 8 }}>
-                {formatDate(entry.date)} · {entry.workoutTitle}
-              </div>
-              {entry.sets.map((s, j) => (
-                <div
-                  key={j}
-                  style={{ fontFamily: 'var(--mono)', fontSize: 14, color: 'var(--chalk-dim)', padding: '2px 0' }}
-                >
-                  {s.reps} reps × {s.weight}kg
+          <div className="card list-card">
+            {past.items.map((entry, i) => (
+              <div className="list-row" key={i}>
+                <div className="list-main">
+                  <b>{formatDate(entry.date)}</b>
+                  <span>{entry.sets.map((x) => `${x.reps}×${x.weight}`).join('  ')}</span>
                 </div>
-              ))}
-            </div>
-          ))
+              </div>
+            ))}
+          </div>
         )}
+        <Pager {...past} />
       </div>
     )
   }
 
   // ---- Exercises within a category ----
   if (category) {
-    const list = exercises.filter((e) => e.category === category)
     return (
-      <div>
-        <button className="btn-ghost" onClick={() => setCategory(null)}>
-          ← Body parts
-        </button>
-        <h2 style={{ fontFamily: 'var(--mono)', fontSize: 17, margin: '4px 0 12px' }}>{category}</h2>
-        {list.length === 0 ? (
-          <div className="empty-state">
-            <p>No exercises tagged {category} yet.</p>
-          </div>
+      <div className="fill">
+        <div className="detail-head">
+          <button type="button" className="key" aria-label="Back to body parts" onClick={() => setCategory(null)}>‹</button>
+          <div className="detail-title">{category}</div>
+        </div>
+        {inCategory.items.length === 0 ? (
+          <div className="empty-state"><p>No exercises tagged {category} yet.</p></div>
         ) : (
-          <div className="card" style={{ padding: 4 }}>
-            {list.map((e) => (
-              <div
-                key={e.id}
-                className="exercise-list-item"
-                style={{ cursor: 'default' }}
-              >
-                <button
-                  onClick={() => setSelectedExercise(e)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--chalk)',
-                    textAlign: 'left',
-                    flex: 1,
-                    cursor: 'pointer',
-                    fontSize: 14,
-                    padding: 0
-                  }}
-                >
-                  {e.name}
+          <div className="card list-card">
+            {inCategory.items.map((x) => (
+              <div key={x.id} className="list-row">
+                <button type="button" className="list-main link" onClick={() => setSelectedExercise(x)}>
+                  <b>{x.name}</b>
                 </button>
-                <select
-                  value={e.category}
-                  onChange={(ev) => changeCategory(e, ev.target.value)}
-                  style={{
-                    fontSize: 12,
-                    background: 'var(--surface-raised)',
-                    color: 'var(--chalk-dim)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 6,
-                    padding: '4px 6px'
-                  }}
-                >
+                <select aria-label={`Body part for ${x.name}`} value={x.category} onChange={(ev) => changeCategory(x, ev.target.value)}>
                   {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
+                    <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
               </div>
             ))}
           </div>
         )}
+        <Pager {...inCategory} />
       </div>
     )
   }
 
   // ---- Body part sections ----
   return (
-    <div className="card" style={{ padding: 4 }}>
+    <div className="part-grid">
       {CATEGORIES.map((c) => {
-        const count = exercises.filter((e) => e.category === c).length
+        const count = exercises.filter((x) => x.category === c).length
         return (
-          <button key={c} className="exercise-list-item" onClick={() => setCategory(c)}>
-            <span>{c}</span>
-            <span className="category">
-              {count} exercise{count !== 1 ? 's' : ''}
-            </span>
+          <button key={c} className="part-key" onClick={() => setCategory(c)}>
+            <b>{c}</b>
+            <span>{count} exercise{count !== 1 ? 's' : ''}</span>
           </button>
         )
       })}

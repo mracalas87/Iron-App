@@ -4,10 +4,10 @@ import { getVitals, trendLabel, formatHrvStatus, round } from './vitals'
 import { buildAdvice, HARD_HR_FROM } from './trainingAdvice'
 import { RACE } from './config'
 import { setMoves, setRules } from './plan'
-import { readRules, readGoals } from './settings'
-import { buildCoachContext } from './coachContext'
-import { readMoves, readCoachExtras } from './overrides'
-import { coachChangeLines } from './coachReview'
+import { readRules } from './settings'
+import { buildWeek } from './week'
+import { vo2FromIntervals } from './vo2Estimate'
+import { VO2_PROFILE, VO2_BASELINE, VO2_SUMMER, VO2_SIX_DEC, readVo2Sessions } from './vo2Log'
 import { getWeightSessions } from './weights'
 import { buildUpcoming } from './upcoming'
 import { analyzeTrends, MIN_REAL_NIGHT } from './trends'
@@ -52,7 +52,7 @@ function spread(values) {
 }
 
 export async function buildReport() {
-  setMoves(readMoves()) // runs moved to another day by hand
+  setMoves({}) // runs are never moved now the coach is gone
   const rules = readRules()
   setRules(rules) // the rules he has changed in the Plan tab
   const [workoutsRaw, runs, recentDays, exercises] = await Promise.all([listWorkouts(), listRuns(), dailyVolume(60), listExercises()])
@@ -323,8 +323,7 @@ export async function buildReport() {
     rides,
     swims: swimRide.filter((a) => a.kind === 'swim'),
     loadTypes,
-    strain: trend.level,
-    coach: readCoachExtras()
+    strain: trend.level
   })
 
   const advice = buildAdvice({
@@ -346,28 +345,40 @@ export async function buildReport() {
     race: RACE
   })
 
-  // What the in-app coach reads with each question.
-  const coachContext = buildCoachContext({
+  // Hard sessions are held when the trend or today's readiness says the body is not recovered.
+  const hold = trend.level === 'alert' || trend.level === 'concern' || (ready && ready.training.zone === 'Rest')
+  const allSwimRide = mergeActivities(health)
+  const week = buildWeek({
     today: todayDate,
-    status,
-    level,
-    ready,
-    trend,
-    advice,
-    upcoming,
-    last30,
-    vitals: v,
     workouts,
-    loadTypes,
-    volumeOf: workoutVolume,
-    garminActs,
-    customRules: rules.custom,
-    rules,
-    coachChanges: coachChangeLines(),
-    goals: readGoals(),
-    categoryOf,
-    loggedRuns: runs
+    runs,
+    rides: allSwimRide.filter((x) => x.kind === 'ride'),
+    swims: allSwimRide.filter((x) => x.kind === 'swim'),
+    hold
   })
+
+  // A plain warning when resting heart rate is well up and HRV well down together: over the last 5 days, or sharply today.
+  const { now, normal } = trend
+  const rhrNow = v.restingHR.latest
+  const hrvNow = v.hrv.latest
+  const haveNormal = hasHealth && normal.rhr != null && normal.hrv != null
+  const lasting = haveNormal && now.rhr - normal.rhr >= 3 && now.hrv <= normal.hrv * 0.9
+  const sharp = haveNormal && rhrNow - normal.rhr >= 5 && hrvNow <= normal.hrv * 0.75
+  const warning =
+    lasting || sharp
+      ? `Resting heart rate ${Math.round(rhrNow)} (normal ${Math.round(normal.rhr)}) and HRV ${Math.round(hrvNow)} (normal ${Math.round(normal.hrv)}). Together that points to illness or too much strain: rest, no hard sessions, and see a doctor if you feel unwell or it does not settle.`
+      : null
+
+  // VO2 max: Garmin's latest reading (from a run, else the last one logged) and the app's own score from the logged intervals.
+  const vo2Sessions = [VO2_SUMMER, VO2_BASELINE, VO2_SIX_DEC, ...readVo2Sessions()]
+  const lastEstimate = vo2FromIntervals(vo2Sessions[vo2Sessions.length - 1].efforts, VO2_PROFILE)
+  const garminRun = (health?.activities || [])
+    .filter((x) => x.vO2MaxValue)
+    .sort((x, y) => ((x.startTimeLocal || '') < (y.startTimeLocal || '') ? 1 : -1))[0]
+  const vo2 = {
+    garmin: garminRun ? Math.round(garminRun.vO2MaxValue) : [...vo2Sessions].reverse().find((x) => x.garmin != null)?.garmin ?? null,
+    score: lastEstimate ? Math.round(lastEstimate.vo2max) : null
+  }
 
   return {
     status,
@@ -376,7 +387,9 @@ export async function buildReport() {
     reasons,
     trend,
     last30,
-    coachContext,
+    week,
+    warning,
+    vo2,
     advice,
     upcoming,
     basis,

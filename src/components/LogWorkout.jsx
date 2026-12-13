@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import WorkoutEditor, { canSaveWorkout, cleanWorkout } from './WorkoutEditor'
 import { MuscleIcon } from './Icons'
-import MuscleHeatmap from './MuscleHeatmap'
 import MuscleGroupPage from './MuscleGroupPage'
 import { GROUP_STYLE } from '../groupStyle'
 import { saveWorkout, listWorkouts, MUSCLE_GROUPS } from '../db'
@@ -14,9 +13,9 @@ function todayISO() {
 
 const daysSince = (iso) => Math.round((new Date(todayISO() + 'T12:00:00Z') - new Date(iso + 'T12:00:00Z')) / 86400000)
 const lastTrained = (iso) => {
-  if (!iso) return 'Not logged yet'
+  if (!iso) return 'not logged'
   const n = daysSince(iso)
-  return n <= 0 ? 'Trained today' : n === 1 ? 'Last trained yesterday' : `Last trained ${n} days ago`
+  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`
 }
 
 export default function LogWorkout({ activeWorkout, setActiveWorkout, onSaved }) {
@@ -90,42 +89,23 @@ export default function LogWorkout({ activeWorkout, setActiveWorkout, onSaved })
       picked.length === 0 ? 'Start workout' : `Start ${picked.length > 2 ? `${picked[0]} +${picked.length - 1}` : picked.join(' + ')}`
 
     return (
-      <div className="log-page">
-        <div className="log-head">
-          <div className="log-title">What are you training?</div>
-          <div className="log-hint">
-            Tap the main muscle first, then any extras.
-          </div>
-        </div>
+      <div className="fill">
+        <div className="hw-label">{saved ? 'Workout saved' : 'What are you training?'}</div>
 
-        <div className="mg-list">
+        <div className="pick-grid">
           {MUSCLE_GROUPS.map((g) => {
             const order = picked.indexOf(g)
             const on = order >= 0
-            const style = GROUP_STYLE[g] || { colour: '#9bb0c9' }
+            const style = GROUP_STYLE[g] || { colour: '#ea672f' }
             return (
-              <div className="mg-row" key={g}>
-                <button
-                  type="button"
-                  className={`mg-btn${on ? ' on' : ''}`}
-                  style={{ '--mg': style.colour }}
-                  onClick={() => toggleDraftGroup(g)}
-                  aria-pressed={on}
-                >
-                  <span className="mg-ico"><MuscleIcon name={g} size={26} /></span>
-                  <span className="mg-text">
-                    <span className="mg-name">{g}</span>
-                    <span className="mg-sub">{lastTrained(lastDone[g])}</span>
-                  </span>
-                  <span className="mg-badge">{on ? (order === 0 ? 'Main' : order + 1) : ''}</span>
+              <div className="pick" key={g} style={{ '--mg': style.colour }}>
+                <button type="button" className={`pick-btn${on ? ' on' : ''}`} onClick={() => toggleDraftGroup(g)} aria-pressed={on}>
+                  <span className="pick-led" />
+                  <span className="pick-ico"><MuscleIcon name={g} size={30} /></span>
+                  <span className="pick-name">{g}</span>
+                  <span className="pick-sub">{on ? (order === 0 ? 'main' : `extra ${order}`) : lastTrained(lastDone[g])}</span>
                 </button>
-                <button
-                  type="button"
-                  className="mg-hist"
-                  style={{ '--mg': style.colour }}
-                  onClick={() => setViewGroup(g)}
-                  aria-label={`${g}: history and research sessions`}
-                >
+                <button type="button" className="pick-hist" onClick={() => setViewGroup(g)} aria-label={`${g}: history and research sessions`}>
                   History
                 </button>
               </div>
@@ -133,11 +113,7 @@ export default function LogWorkout({ activeWorkout, setActiveWorkout, onSaved })
           })}
         </div>
 
-        <MuscleHeatmap refreshKey={saved} />
-
-        {saved && <p className="log-saved">Workout saved.</p>}
-
-        <button className="btn btn-primary log-start" onClick={startWorkout}>
+        <button className="btn btn-primary" onClick={startWorkout}>
           {startLabel}
         </button>
       </div>
@@ -147,16 +123,14 @@ export default function LogWorkout({ activeWorkout, setActiveWorkout, onSaved })
   const canEnd = canSaveWorkout(activeWorkout)
 
   return (
-    <div>
-      <WorkoutEditor workout={activeWorkout} setWorkout={setActiveWorkout} />
-      <button
-        className="btn btn-primary"
-        disabled={!canEnd}
-        onClick={handleEnd}
-        style={{ opacity: canEnd ? 1 : 0.4 }}
-      >
-        End workout &amp; save
-      </button>
-    </div>
+    <WorkoutEditor
+      workout={activeWorkout}
+      setWorkout={setActiveWorkout}
+      footer={
+        <button className="btn btn-primary" disabled={!canEnd} onClick={handleEnd}>
+          End workout &amp; save
+        </button>
+      }
+    />
   )
 }

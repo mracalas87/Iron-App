@@ -12,7 +12,7 @@ export default function Lift({ view, setView, activeWorkout, setActiveWorkout, o
   // A workout in progress always shows the editor, whichever view was last open.
   const current = activeWorkout ? 'log' : view
   return (
-    <div>
+    <div className="lift">
       {!activeWorkout && (
         <div className="seg three">
           {VIEWS.map((v) => (
@@ -22,9 +22,11 @@ export default function Lift({ view, setView, activeWorkout, setActiveWorkout, o
           ))}
         </div>
       )}
-      {current === 'log' && <LogWorkout activeWorkout={activeWorkout} setActiveWorkout={setActiveWorkout} />}
-      {current === 'history' && <WorkoutHistory onRepeat={onRepeat} />}
-      {current === 'progress' && <Progress />}
+      <div className="lift-body">
+        {current === 'log' && <LogWorkout activeWorkout={activeWorkout} setActiveWorkout={setActiveWorkout} />}
+        {current === 'history' && <WorkoutHistory onRepeat={onRepeat} />}
+        {current === 'progress' && <Progress />}
+      </div>
     </div>
   )
 }

@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
 import ExercisePicker from './ExercisePicker'
+import { Pager } from './Pager'
 import { bestSet, MUSCLE_GROUPS } from '../db'
 
-export default function WorkoutEditor({ workout, setWorkout }) {
+// One exercise on screen at a time, so logging needs no scrolling. `footer` is the save button.
+export default function WorkoutEditor({ workout, setWorkout, footer }) {
   const [addingExercise, setAddingExercise] = useState(false)
+  const [index, setIndex] = useState(0)
+  const [showMuscles, setShowMuscles] = useState(false)
   const [bestSets, setBestSets] = useState({}) // exerciseId -> { reps, weight } | null
 
   const exerciseIdsKey = workout.exercises.map((ex) => ex.exerciseId).join(',')
@@ -47,6 +51,7 @@ export default function WorkoutEditor({ workout, setWorkout }) {
         { exerciseId: exercise.id, exerciseName: exercise.name, sets: [{ reps: '', weight: '' }] }
       ]
     }))
+    setIndex(workout.exercises.length)
     setAddingExercise(false)
   }
 
@@ -94,118 +99,92 @@ export default function WorkoutEditor({ workout, setWorkout }) {
       ;[exercises[exIdx], exercises[to]] = [exercises[to], exercises[exIdx]]
       return { ...w, exercises }
     })
+    const to = exIdx + dir
+    if (to >= 0 && to < workout.exercises.length) setIndex(to)
   }
 
+  const exIdx = Math.min(index, Math.max(0, workout.exercises.length - 1))
+  const ex = workout.exercises[exIdx]
+  const best = ex ? bestSets[ex.exerciseId] : null
+  const groups = workout.muscleGroups || []
+
   return (
-    <div>
-      <div className="card">
-        <div className="field">
-          <label>Title</label>
-          <input type="text" value={workout.title} onChange={(e) => updateTitle(e.target.value)} />
+    <div className="fill">
+      <div className="card ed-head">
+        <div className="ed-line">
+          <input type="text" aria-label="Title" value={workout.title} onChange={(e) => updateTitle(e.target.value)} />
+          <input type="date" aria-label="Date" value={workout.date} onChange={(e) => updateDate(e.target.value)} />
         </div>
-        <div className="field">
-          <label>Date</label>
-          <input type="date" value={workout.date} onChange={(e) => updateDate(e.target.value)} />
-        </div>
-        <div className="field" style={{ marginBottom: 0 }}>
-          <label>Muscle groups</label>
+        <button type="button" className="ed-muscles" onClick={() => setShowMuscles(!showMuscles)}>
+          {groups.length ? groups.join(', ') : 'Choose muscles'} {showMuscles ? '▴' : '▾'}
+        </button>
+        {showMuscles && (
           <div className="chip-row">
             {MUSCLE_GROUPS.map((g) => (
-              <button
-                key={g}
-                type="button"
-                className={`chip${(workout.muscleGroups || []).includes(g) ? ' active' : ''}`}
-                onClick={() => toggleMuscleGroup(g)}
-              >
+              <button key={g} type="button" className={`chip${groups.includes(g) ? ' active' : ''}`} onClick={() => toggleMuscleGroup(g)}>
                 {g}
               </button>
             ))}
           </div>
-        </div>
+        )}
       </div>
 
-      {workout.exercises.map((ex, exIdx) => {
-        const best = bestSets[ex.exerciseId]
-        return (
-        <div className="card" key={exIdx}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <span style={{ fontWeight: 600, flex: 1, minWidth: 0 }}>{ex.exerciseName}</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2, flex: 'none' }}>
+      <div className="card ed-ex">
+        {addingExercise ? (
+          <ExercisePicker selected={null} onSelect={addExercise} onClear={() => setAddingExercise(false)} />
+        ) : !ex ? (
+          <div className="ed-empty">
+            <p>No exercises yet.</p>
+            <button type="button" className="btn btn-secondary" onClick={() => setAddingExercise(true)}>
+              + Choose exercise
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="ed-title">
+              <span className="ed-name">{ex.exerciseName}</span>
               {workout.exercises.length > 1 && (
                 <>
-                  <button
-                    type="button"
-                    className="move-btn"
-                    aria-label={`Move ${ex.exerciseName} up`}
-                    disabled={exIdx === 0}
-                    onClick={() => moveExercise(exIdx, -1)}
-                  >
+                  <button type="button" className="key" aria-label={`Move ${ex.exerciseName} earlier`} disabled={exIdx === 0} onClick={() => moveExercise(exIdx, -1)}>
                     ↑
                   </button>
-                  <button
-                    type="button"
-                    className="move-btn"
-                    aria-label={`Move ${ex.exerciseName} down`}
-                    disabled={exIdx === workout.exercises.length - 1}
-                    onClick={() => moveExercise(exIdx, 1)}
-                  >
+                  <button type="button" className="key" aria-label={`Move ${ex.exerciseName} later`} disabled={exIdx === workout.exercises.length - 1} onClick={() => moveExercise(exIdx, 1)}>
                     ↓
                   </button>
                 </>
               )}
-              <button className="btn-ghost" style={{ color: 'var(--danger)', marginLeft: 6 }} onClick={() => removeExercise(exIdx)}>
-                remove
+              <button type="button" className="key" aria-label={`Remove ${ex.exerciseName}`} onClick={() => removeExercise(exIdx)}>
+                ✕
               </button>
             </div>
-          </div>
-          {best && (
-            <div style={{ fontSize: 12, color: 'var(--chalk-dim)', marginBottom: 10 }}>
-              Best: <span style={{ color: 'var(--pr)', fontFamily: 'var(--mono)' }}>{best.reps} × {best.weight}kg</span>
+            <div className="ed-best">{best ? `Best ${best.reps} × ${best.weight} kg` : 'No best yet'}</div>
+            <div className="screen ed-sets">
+              {ex.sets.map((s, setIdx) => (
+                <div className="set-row" key={setIdx}>
+                  <div className="set-index">{setIdx + 1}</div>
+                  <input type="number" inputMode="numeric" placeholder="reps" value={s.reps} onChange={(e) => updateSet(exIdx, setIdx, 'reps', e.target.value)} />
+                  <input type="number" inputMode="decimal" placeholder="kg" value={s.weight} onChange={(e) => updateSet(exIdx, setIdx, 'weight', e.target.value)} />
+                  <button type="button" className="remove-set" aria-label="Remove set" onClick={() => removeSetRow(exIdx, setIdx)} disabled={ex.sets.length === 1} style={{ opacity: ex.sets.length === 1 ? 0.3 : 1 }}>
+                    ×
+                  </button>
+                </div>
+              ))}
             </div>
-          )}
-          {ex.sets.map((s, setIdx) => (
-            <div className="set-row" key={setIdx}>
-              <div className="set-index">{setIdx + 1}</div>
-              <input
-                type="number"
-                inputMode="numeric"
-                placeholder="reps"
-                value={s.reps}
-                onChange={(e) => updateSet(exIdx, setIdx, 'reps', e.target.value)}
-              />
-              <input
-                type="number"
-                inputMode="decimal"
-                placeholder="kg"
-                value={s.weight}
-                onChange={(e) => updateSet(exIdx, setIdx, 'weight', e.target.value)}
-              />
-              <button
-                className="remove-set"
-                onClick={() => removeSetRow(exIdx, setIdx)}
-                disabled={ex.sets.length === 1}
-                style={{ opacity: ex.sets.length === 1 ? 0.3 : 1 }}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <button className="btn-ghost" onClick={() => addSetRow(exIdx)}>
-            + Add set
-          </button>
-        </div>
-        )
-      })}
-
-      <div className="card">
-        {addingExercise ? (
-          <ExercisePicker selected={null} onSelect={addExercise} onClear={() => setAddingExercise(false)} />
-        ) : (
-          <button className="btn btn-secondary" onClick={() => setAddingExercise(true)}>
-            + Choose exercise
-          </button>
+            <button type="button" className="btn btn-secondary" onClick={() => addSetRow(exIdx)}>
+              + Add set
+            </button>
+          </>
         )}
       </div>
+
+      {workout.exercises.length > 0 && !addingExercise && (
+        <Pager page={exIdx} pages={workout.exercises.length} setPage={setIndex} label={`Exercise ${exIdx + 1} / ${workout.exercises.length}`}>
+          <button type="button" className="key key-wide" onClick={() => setAddingExercise(true)}>
+            + Exercise
+          </button>
+        </Pager>
+      )}
+      {footer}
     </div>
   )
 }

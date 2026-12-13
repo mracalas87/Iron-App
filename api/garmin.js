@@ -50,7 +50,8 @@ function slimActivity(a) {
     averageHR: a.averageHR,
     maxHR: a.maxHR,
     calories: a.calories,
-    elevationGain: a.elevationGain
+    elevationGain: a.elevationGain,
+    vO2MaxValue: a.vO2MaxValue
   }
 }
 

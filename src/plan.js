@@ -31,7 +31,7 @@ export const PHASES = [
     start: '2026-12-01',
     end: '2027-01-17',
     instruction:
-      'Goal: raise VO2 max from about 49 toward 55 by mid-January (51 to 53 is the realistic range). Two hard runs a week (Wednesday and Friday): 1 km warm-up, the Norwegian 4 x 4 (four 4-minute efforts at heart rate 165 to 175 with 3 minutes easy between), 1 km cool-down. These two runs are your only runs: no easy, recovery or long runs in between. Test run on Fri 15 Jan. Track progress in the VO2 score panel.',
+      'Goal: raise VO2 max from about 49 toward 55 by mid-January (51 to 53 is the realistic range). Each week do at least two of run, bike and swim. Two hard runs a week (Wednesday and Friday): 1 km warm-up, the Norwegian 4 x 4 (four 4-minute efforts at heart rate 165 to 175 with 3 minutes easy between), 1 km cool-down. These two runs are your only runs: no easy, recovery or long runs in between. Test run on Fri 15 Jan. Track progress in the VO2 score panel.',
     liftNote: 'Lift as normal. On a VO2 day lift upper body, or skip legs.',
     legsNote: 'Legs: none the day before a VO2 run or on the day itself.'
   },
@@ -137,7 +137,8 @@ export const WEEKS = [
     label: 'VO2 week 3',
     km: 'about 14 km running (two runs)',
     sessions: [
-      'Wed 16 Dec and Fri 18 Dec: 4 x 4 min hard, 3 min easy jog between. School is out from here, but it stays at two runs a week: the extra time goes into rest and sleep.',
+      'Wed 16 Dec and Fri 18 Dec: 4 x 4 min hard, 3 min easy jog between. Only if your resting heart rate and HRV are back to normal; otherwise skip or run easy.',
+      'One bike ride, 25 to 40 km easy (heart rate under 140). No pool from 16 Dec to 4 Jan.',
       'Keep sleep above 7 hours.'
     ]
   },
@@ -148,6 +149,7 @@ export const WEEKS = [
     km: 'about 14 km running (two runs)',
     sessions: [
       'Wed 23 Dec: 4 x 4 min hard. Sat 26 Dec: 4 x 4 min hard (Friday is Christmas, so the second session moves to Saturday).',
+      'One bike ride, easy. No pool.',
       'Fri 25 Dec: rest or a walk. Wednesday has a mid-block check: use the VO2 score panel to compare with the baseline.'
     ]
   },
@@ -159,6 +161,7 @@ export const WEEKS = [
     sessions: [
       'Wed 30 Dec: 4 x 4 min hard. Sat 2 Jan: 4 x 4 min hard (Friday is New Year, so the second session moves to Saturday).',
       'Sun 3 Jan: rest. Long runs start the week after, once the hard sessions are done for the week.',
+      'One bike ride. No pool until 5 Jan.',
       'Skip or cut a session if the legs feel heavy, your heart rate will not climb, or HRV is well below about 110.'
     ]
   },
@@ -169,7 +172,7 @@ export const WEEKS = [
     km: 'about 21 km running (two VO2 runs and an 8 km long run)',
     sessions: [
       'Wed 6 Jan: the full 4 x 4 min hard. Fri 8 Jan: 3 x 4 min hard (a lighter day to freshen up for the test).',
-      'Sat 9 Jan: the bike is back, so the 30 km baseline ride, steady, heart rate under 145 (zone 2).',
+      'One bike ride. Swimming restarts Tue 5 Jan.',
       'Sun 10 Jan: the first long run, 8 km easy, heart rate under 148. The week before it is only two runs, so the long run starts short and builds by 2 km at a time.',
       'Lift as normal, no legs the day before a VO2 run or the day before and after a long run.'
     ]
@@ -319,7 +322,7 @@ export function doneEarly(runs, today = localToday()) {
 // Dated tests and checkpoints that are not runs; the Plan line on Today points to the next one.
 export const MILESTONES = [
   { date: '2026-11-17', text: '400 m swim baseline done: 9:56, about 2:29 per 100 m' },
-  { date: '2027-01-09', text: '30 km baseline ride (the bike arrives at the end of December)' },
+  { date: '2026-12-19', text: '30 km baseline ride' },
   { date: '2026-12-23', text: 'VO2 mid-block check: log the 4 x 4 in the VO2 score panel and compare with the 22 Nov baseline (49)' },
   { date: '2027-01-15', text: 'VO2 max test run (goal: VO2 score toward 55, Garmin over 50)' },
   { date: '2027-02-23', text: 'swim checkpoint: 1,500 m continuous, timed' },
@@ -402,8 +405,8 @@ export const RUN_GUIDE = [
 // Month by month swim and ride targets. A dash means the brief sets no target.
 export const MONTH_TARGETS = [
   { month: '2026-11', swim: '400 m baseline done 17 Nov (9:56)', ride: '' },
-  { month: '2026-12', swim: 'One swim a week, Tuesday: 700 m building to 1,000 m', ride: '', note: 'No bike until the end of December. VO2 max block: Norwegian 4 x 4 on Wednesday and Friday (Christmas and New Year week: Wednesday and Saturday). Check on 23 Dec.' },
-  { month: '2027-01', swim: 'Tuesday: 1,000 m building to 1,300 m', ride: '25 to 60 km', note: 'The bike arrives at the end of December: 30 km baseline ride on Sat 9 Jan. Long runs on Sunday from 10 Jan (8 km, then 10 and 12 km after the test). VO2 block to the test run on Fri 15 Jan. Goal: VO2 score toward 55 (51 to 53 realistic). Base phase from 18 Jan.' },
+  { month: '2026-12', swim: 'Tuesday to 15 Dec. No pool 16 Dec to 4 Jan', ride: '20 to 40 km', note: 'One ride a week or more now the bike is here. VO2 max block: Norwegian 4 x 4 on Wednesday and Friday (Christmas and New Year week: Wednesday and Saturday). Check on 23 Dec.' },
+  { month: '2027-01', swim: 'Back on Tue 5 Jan: 700 m building to 1,000 m', ride: '25 to 60 km', note: 'Long runs on Sunday from 10 Jan (8 km, then 10 and 12 km after the test). VO2 block to the test run on Fri 15 Jan. Goal: VO2 score toward 55 (51 to 53 realistic). Base phase from 18 Jan.' },
   { month: '2027-02', swim: 'Tuesday: 1,300 m, then the 1,500 m checkpoint on 23 Feb', ride: '25 to 60 km. Checkpoint: 60 km', note: 'End of base.' },
   { month: '2027-03', swim: 'Build up to 2,500 m', ride: '60 to 85 km, hilly', note: 'Road bike in place by March.' },
   { month: '2027-04', swim: 'Build up to 2,500 m', ride: '60 to 85 km, hilly' },
@@ -418,13 +421,13 @@ export const MONTH_TARGETS = [
 export const LIFTING_RULES = [
   {
     title: 'Lifting stays',
-    text: 'Lifting stays in the plan for mental clarity: 6 to 7am, on your 5-day cycle (shoulders, back, legs, chest, arms) plus an off day with a run.'
+    text: 'Lifting stays in the plan for mental clarity: 6 to 7am, on your 5-day cycle: shoulders, chest, legs, back, arms.'
   },
   {
     title: 'Tuesday swim',
     text: 'Lift legs, arms, or take the off day. Never chest, back or shoulders on Tuesday or the Monday before.'
   },
-  { title: 'Saturday ride', text: 'No legs from Thursday to Saturday, from the day the bike is back (9 Jan).' },
+  { title: 'Rides', text: 'No fixed ride day. Put a long or hard ride and a leg day on different days.' },
   { title: 'When recovery drifts', text: 'If HRV or resting HR drifts off normal for 3 days, shorten lifting first.' },
   {
     title: 'Heavy, fewer sets',
@@ -438,7 +441,7 @@ export const GROUND_RULES = [
   { title: 'Easy is easy', text: 'Keep 80% of training easy. Easy means heart rate under 148.' },
   { title: 'Long ride', text: 'Raise the long ride by 10 km at most.' },
   { title: 'Niggles', text: 'A niggle that lasts 3 days means an easy week.' },
-  { title: 'Term time', text: 'One swim a week (Tuesday, 5 to 6pm) and two runs, plus a Saturday ride once the bike arrives in January, on top of lifting.' },
+  { title: 'Term time', text: 'Two runs, one ride and one swim (Tuesday, 5 to 6pm) a week on top of lifting. At least two of run, bike and swim.' },
   { title: 'School holidays', text: '4 to 6 sessions a week.' },
   { title: 'July and August', text: 'Main block, 7 to 8 sessions a week.' },
   {
@@ -473,49 +476,50 @@ export const SWIM_SESSIONS = {
   '2026-12-01': swimSession('Long, relaxed strokes, breathe every third stroke.', [swWarm(), swSets(2, 250, '2:30', 30), swCool()]),
   '2026-12-08': swimSession('Hold a long reach on every stroke.', [swWarm(), swSteady(400, '2:28'), swDrills(4), swCool()]),
   '2026-12-15': swimSession('Same pace on every repeat.', [swWarm(), swSets(3, 200, '2:27', 20), swDrills(2), swCool()]),
-  '2026-12-22': swimSession('Easier week and a retest of your 24 Nov swim.', [swWarm(), swTimed(500, 'timed 500 m continuous, steady. Beat 12:22 (about 2:28 per 100 m) only if it feels easy'), swCool()]),
-  '2026-12-29': swimSession('Settle in on the first repeat and hold it.', [swWarm(), swSets(2, 400, '2:27', 30), swCool()]),
-  '2027-01-05': swimSession('Count your strokes per length and keep it steady.', [swWarm(), swSteady(600, '2:27'), swDrills(4), swCool()]),
-  '2027-01-12': swimSession('Aim for even splits on the three repeats.', [swWarm(), swSets(3, 300, '2:26', 30), swCool()]),
-  '2027-01-19': swimSession('Easier week and a retest of your 17 Nov swim.', [swWarm(), swDrills(4), swTimed(400, 'timed 400 m continuous. Beat 9:56 (about 2:29 per 100 m) only if it feels easy'), swCool()]),
-  '2027-01-26': swimSession('Long and smooth, no sprinting at the walls.', [swWarm(), swSteady(800, '2:26'), swDrills(2), swCool()]),
-  '2027-02-02': swimSession('Two long repeats at the same pace.', [swWarm(), swSets(2, 500, '2:25', 30), swCool()]),
-  '2027-02-09': swimSession('A long steady swim, then drills to tidy the stroke.', [swWarm(), swSteady(1000, '2:26'), swDrills(2), swCool()]),
-  '2027-02-16': swimSession('Last build before the checkpoint: relaxed and steady.', [swWarm(), swSteady(1000, '2:26'), swCool()]),
+  '2027-01-05': swimSession('Back after the break: easy and relaxed, find the stroke again.', [swWarm(), swSets(2, 250, '2:30', 30), swCool()]),
+  '2027-01-12': swimSession('Hold a long reach on every stroke.', [swWarm(), swSteady(500, '2:29'), swDrills(4), swCool()]),
+  '2027-01-19': swimSession('A retest of your 24 Nov swim.', [swWarm(), swTimed(500, 'timed 500 m continuous, steady. Beat 12:22 (about 2:28 per 100 m) only if it feels easy'), swDrills(4), swCool()]),
+  '2027-01-26': swimSession('Settle in on the first repeat and hold it.', [swWarm(), swSets(2, 400, '2:27', 30), swCool()]),
+  '2027-02-02': swimSession('Aim for even splits on the three repeats.', [swWarm(), swSets(3, 300, '2:27', 30), swCool()]),
+  '2027-02-09': swimSession('Long and smooth, no sprinting at the walls.', [swWarm(), swSteady(1000, '2:27'), swCool()]),
+  '2027-02-16': swimSession('Last build before the checkpoint: relaxed and steady.', [swWarm(), swSteady(1100, '2:27'), swDrills(2), swCool()]),
   '2027-02-23': swimSession('Checkpoint. Go out easy and hold an even pace.', [swWarm(), swTimed(1500, 'timed 1,500 m continuous at about 2:25 to 2:30 per 100 m (36:15 to 37:30 for the 1,500 m)'), swCool()])
 }
 
-// How the app decides what to suggest. This is the list the schedule, the Today advice and the coach all
-// follow, kept here in plain words so it can be read in the Plan tab.
+// How the app decides what to suggest. This is the list the schedule and the Today advice
+// follows, kept here in plain words so it can be read in the Plan tab.
 export const APP_RULES = [
-  { title: 'Which lift is next', text: 'The lift that has gone longest without being done (shoulders, back, legs, chest, arms). The same lift is never suggested twice within 5 days. After 5 lifting days in a row there is an off day.' },
+  { title: 'Which lift is next', text: 'The lift that has gone longest without being done, in the order shoulders, chest, legs, back, arms. The same lift is never suggested twice within 5 days. After 5 lifting days in a row there is an off day.' },
   { title: 'Reading your workouts', text: 'The first muscle in the title is the day\'s lift. Triceps or biceps added to another muscle are extras, so "Chest, Triceps" counts as chest. Each lift flips between a heavy day and a volume day.' },
-  { title: 'Legs', text: 'Never in the 2 days before or after a run of 15 km or more, never in the 7 days before a race. From the day the bike is back (9 Jan): no legs Thursday to Saturday (the ride). Tuesday is legs, arms or off only (the swim). No legs the day before a VO2 run or on the day, and none the day before, the day of and the day after a long run.' },
+  { title: 'Legs', text: 'Never in the 2 days before or after a run of 15 km or more, never in the 7 days before a race. On swim weeks Monday has no chest, back or shoulders and Tuesday is legs, arms or off only. Rides have no fixed day. No legs the day before a VO2 run or on the day, and none the day before, the day of and the day after a long run.' },
   { title: 'VO2 block', text: 'From 2 Dec to 15 Jan: two runs a week, both hard, on Wednesday and Friday (1 km warm-up, the Norwegian 4 x 4, 1 km cool-down), and a test run on 15 Jan. There are no easy, recovery or long runs in between. If recovery is only fair the session is cut to 3 x 4 min, and if the trend is down it becomes an easy run.' },
   { title: 'Two runs a week', text: 'Until the 15 Jan test the only runs are the two VO2 sessions a week, and from 10 Jan a long run on Sunday as well (8 km, none on 17 Jan after the test, then 10 and 12 km). The app never adds an easy or recovery run on an off day, and on every other day Today says there is no run planned. After 31 Jan nothing is planned until the next block is set; the app will not make up runs in the meantime.' },
-  { title: 'The swim', text: 'One structured swim a week on Tuesday, 5 to 6pm, building from your baseline (400 m in 9:56 on 17 Nov, 500 m in 12:22 on 24 Nov, about 2:28 per 100 m) to 1,500 m continuous on Tue 23 Feb. If Tuesday is missed, the same session moves to Thursday. There is no other swim in the plan.' },
+  { title: 'The swim', text: 'One structured swim a week on Tuesday, 5 to 6pm, building from your baseline (400 m in 9:56 on 17 Nov, 500 m in 12:22 on 24 Nov, about 2:28 per 100 m) to 1,500 m continuous on Tue 23 Feb. If Tuesday is missed, the same session moves to Thursday. There is no pool from 16 Dec to 4 Jan.' },
+  { title: 'Run, bike, swim', text: 'At least two of the three every week. The next 7 days list on Home shows what is still to come.' },
   { title: 'Days with no lifting', text: 'The long-run day, a race-rhythm run day, and the two days before a race. A full rest day has no lifting and no run.' },
   { title: 'Easy means easy', text: 'Easy running is heart rate under 148 (zone 2), and about 80% of training stays easy. The day after a long run is rest or 30 minutes under 140. After heavy legs, keep the run to 5 to 6 km.' },
   { title: 'The long run', text: 'It goes on the first weekend day at least 3 days after your last legs session and 4 days after another run of 15 km or more. A run of 18 km or more counts as the last long run.' },
   { title: 'Runs done early', text: 'A run done up to 2 days before a planned one counts for it, if it is at least three quarters of the distance. Moving a run to another day makes the day it left a full rest day.' },
   { title: 'Recovery bar', text: 'Starts at the top and loses a step for short sleep (the last 7 nights), your own HRV and resting HR trend below, and a low Garmin HRV status. Garmin\'s "Unbalanced" only counts when your own last 5 days of HRV are also below your normal, because its label is a 7-day average that one odd night or a race can tip. A night under 3 hours is treated as the watch missing the night. Training is the same bar after your recent load: heavy days in a row, a big week of running, no rest day in 14 days.' },
   { title: 'Recovery trends', text: 'Your last 5 days (the median, so one odd reading cannot drag it) against your own 4-week normal: resting HR 3 or more bpm up for 2 days, HRV 12% or more down for 3 days (or about 8% down across the 5 days), a run of short nights or a week of sleep debt, and resting HR up with HRV down together. A trend you can see cuts sets by a third, then 40% with easy short runs and no legs for 2 days, and at the worst a rest day tomorrow.' },
-  { title: 'Weights and runs', text: 'Morning weights are found from a raised heart-rate block, kept apart from runs. Runs, swims and rides come from Garmin when you refresh. A run with no lift found that day counts as your run day.' },
-  { title: 'The coach', text: 'It reads all of this and your latest data after each refresh. It can lighten the day, move a planned run, add a rest day or leave a note, and every change shows with an Undo. It cannot add training or break these rules.' }
+  { title: 'Weights and runs', text: 'Morning weights are found from a raised heart-rate block, kept apart from runs. Runs, swims and rides come from Garmin when you refresh. A run with no lift found that day counts as your run day.' }
 ]
 
 // The weekday lifting rules start once swim and ride sessions begin (after the 15 Nov recovery).
 export const SWIM_RIDE_FROM = '2026-11-15'
-// The bike arrives at the end of December: no rides in the plan, and no Saturday leg ban, before this Saturday.
-export const RIDE_FROM = '2027-01-09'
+// The bike is here (first ride Sat 12 Dec). Rides have no fixed day: one a week or more, whenever it suits.
+export const RIDE_FROM = '2026-12-12'
+
+// No pool over the Christmas break: no swim is planned, and Tuesday's lifting rules are off, between these dates.
+export const NO_SWIM = { from: '2026-12-16', to: '2027-01-04' }
+export const swimAvailable = (iso) => iso < NO_SWIM.from || iso > NO_SWIM.to
 
 // What the lifting rules mean for a given date, or null if nothing applies.
 export function liftRuleFor(iso) {
   if (iso < SWIM_RIDE_FROM) return null
   const dow = new Date(iso + 'T12:00:00Z').getUTCDay() // 0 = Sunday
-  if (dow === 1) return 'No chest, back or shoulders today (swim tomorrow)'
-  if (dow === 2) return 'Legs, arms or off only today (swim tonight)'
-  if ((dow === 4 || dow === 5 || dow === 6) && iso >= RIDE_FROM) return 'No legs today (Saturday ride)'
+  if (dow === 1 && swimAvailable(addIso(iso, 1))) return 'No chest, back or shoulders today (swim tomorrow)'
+  if (dow === 2 && swimAvailable(iso)) return 'Legs, arms or off only today (swim tonight)'
   return null
 }
 

@@ -7,6 +7,7 @@ import { readStats } from '../bodyStats'
 import { buildTargets } from '../targets'
 import { GROUP_STYLE } from '../groupStyle'
 import { MuscleIcon } from './Icons'
+import { usePaged, Pager } from './Pager'
 
 const fmtDate = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -80,8 +81,9 @@ export default function MuscleGroupPage({ group, onBack, onStart, onStartDraft }
   const [data, setData] = useState(null)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState('Heavy')
-  const [showAll, setShowAll] = useState(false)
-  const stats = readStats()
+  const [section, setSection] = useState('top') // 'top' | 'plan' | 'history'
+  const [showWhy, setShowWhy] = useState(false)
+  const past = usePaged(data ? data.typed.filter((x) => x.type === tab) : [], 2)
   const colour = (GROUP_STYLE[group] || {}).colour || '#9bb0c9'
 
   useEffect(() => {
@@ -102,117 +104,108 @@ export default function MuscleGroupPage({ group, onBack, onStart, onStartDraft }
   if (!data) return <div className="empty-state"><p>Loading…</p></div>
 
   const count = (t) => data.typed.filter((x) => x.type === t).length
-  const history = data.typed.filter((x) => x.type === tab)
   const top = topWorkout(data.typed, tab)
   const plan = researchWorkout(tab, group, { exercises: data.exercises, best: data.best, setsFactor: data.targets.factor })
-  const shown = showAll ? history : history.slice(0, 8)
+  const lines = (workout, max) => ({ ...workout, exercises: (workout.exercises || []).slice(0, max) })
 
   return (
-    <div className="mgp">
-      <button className="btn-ghost" onClick={onBack}>
-        ← What are you training?
-      </button>
-      <div className="mgp-head" style={{ '--mg': colour }}>
-        <span className="mg-ico"><MuscleIcon name={group} size={26} /></span>
-        <div>
-          <div className="mgp-title">{group}</div>
-          <div className="mgp-sub">{data.typed.length} workout{data.typed.length !== 1 ? 's' : ''} logged</div>
-        </div>
+    <div className="fill">
+      <div className="detail-head" style={{ '--mg': colour }}>
+        <button type="button" className="key" aria-label="Back to the muscle list" onClick={onBack}>‹</button>
+        <span className="mg-ico"><MuscleIcon name={group} size={22} /></span>
+        <div className="detail-title">{group}</div>
+        <button type="button" className="key key-wide go" onClick={() => onStart(group)}>Start</button>
       </div>
 
-      <button className="btn btn-primary" style={{ marginBottom: 12 }} onClick={() => onStart(group)}>
-        Start {group} workout
-      </button>
-
-      <div className="seg three">
+      <div className="seg three small">
         {TYPES.map((t) => (
-          <button key={t} className={tab === t ? 'active' : ''} onClick={() => { setTab(t); setShowAll(false) }}>
-            {t} · {count(t)}
+          <button key={t} className={tab === t ? 'active' : ''} onClick={() => { setTab(t); past.setPage(0) }}>
+            {t} {count(t)}
           </button>
         ))}
       </div>
-
-      <div className="card mgp-card">
-        <div className="mgp-label">Your top {tab.toLowerCase()} {group.toLowerCase()} workout</div>
-        {top ? (
-          <>
-            <div className="mgp-big">
-              {tab === 'Heavy' ? `${top.topEst} kg` : `${top.volume.toLocaleString('en-GB')} kg`}
-              <span>{tab === 'Heavy' ? ' best estimated max' : ' lifted'}</span>
-            </div>
-            <div className="mgp-meta">{fmtDate(top.date)} · {top.sets} working sets · about {top.medianReps} reps a set · {top.intensity}% of your best</div>
-            <WorkoutLines workout={top.workout} />
-            <button className="btn btn-secondary mgp-act" onClick={() => onStartDraft(repeatDraft(top.workout))}>
-              Repeat this workout
-            </button>
-          </>
-        ) : (
-          <div className="mgp-meta">No {tab.toLowerCase()} {group.toLowerCase()} workout logged yet. The research session below is a good one to start with.</div>
-        )}
+      <div className="seg three small">
+        <button className={section === 'top' ? 'active' : ''} onClick={() => setSection('top')}>Your best</button>
+        <button className={section === 'plan' ? 'active' : ''} onClick={() => setSection('plan')}>Research</button>
+        <button className={section === 'history' ? 'active' : ''} onClick={() => setSection('history')}>History</button>
       </div>
 
-      <div className="card mgp-card">
-        <div className="mgp-label">Research-backed {tab.toLowerCase()} {group.toLowerCase()} session</div>
-        <div className="mgp-meta" style={{ marginTop: 0 }}>{plan.goal}</div>
-        {plan.blocks.map((b, i) => (
-          <div key={i} className="mgp-block">
-            <div className="mgp-block-name">{b.name}{b.note ? <span> · {b.note}</span> : null}</div>
-            <div className="mgp-block-line">
-              {b.sets} x {b.reps} reps at about {b.pct}% of your max
-              {b.kg ? ` = about ${b.kg} kg` : ''} · rest {b.rest}
-            </div>
-            {b.kg ? <div className="mgp-block-note">Weight from your best on {b.logged}.</div> : <div className="mgp-block-note">Not in your log yet, so start light and find the weight.</div>}
-          </div>
-        ))}
-        <div className="mgp-meta">{plan.totalSets} sets in all. {plan.effort}</div>
-        <ul className="mgp-why">
-          {plan.evidence.map((e) => <li key={e}>{e}</li>)}
-          <li>
-            Sets are scaled to {Math.round(data.targets.factor * 100)}% of the standard dose for your age, lifting years, {group.toLowerCase()} sessions a
-            week and sleep{data.targets.items.some((i) => i.key === 'running') ? ' and running' : ''}. See Progress, "What sets your {group.toLowerCase()} target" for each one.
-          </li>
-        </ul>
-        <button
-          className="btn btn-primary mgp-act"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            try {
-              onStartDraft(await researchDraft(plan, group, tab))
-            } finally {
-              setBusy(false)
-            }
-          }}
-        >
-          Do this {tab.toLowerCase()} session
-        </button>
-        <div className="mgp-meta">It opens as a draft you can change before you save. Lifts not in your log yet are added to your exercise list.</div>
-      </div>
-
-      <div className="mgp-label" style={{ margin: '14px 2px 6px' }}>{tab} history · {group}</div>
-      {history.length === 0 ? (
-        <div className="empty-state"><p>No {tab.toLowerCase()} {group.toLowerCase()} workouts yet.</p></div>
-      ) : (
-        <>
-          {shown.map((t) => (
-            <div key={t.id} className="card mgp-hist-card">
-              <div className="mgp-hist-head">
-                <span>{fmtDate(t.date)}</span>
-                <span>{t.volume.toLocaleString('en-GB')} kg · {t.sets} sets</span>
+      {section === 'top' && (
+        <div className="card mgp-card grow">
+          {top ? (
+            <>
+              <div className="mgp-big">
+                {tab === 'Heavy' ? `${top.topEst} kg` : `${top.volume.toLocaleString('en-GB')} kg`}
+                <span>{tab === 'Heavy' ? ' best estimated max' : ' lifted'}</span>
               </div>
-              <WorkoutLines workout={t.workout} />
-              <button className="mgp-again" onClick={() => onStartDraft(repeatDraft(t.workout))}>Repeat this workout</button>
-            </div>
-          ))}
-          {history.length > 8 && !showAll && (
-            <button className="btn-ghost" onClick={() => setShowAll(true)}>Show all {history.length}</button>
+              <div className="mgp-meta">{fmtDate(top.date)} · {top.sets} sets · about {top.medianReps} reps · {top.intensity}% of best</div>
+              <WorkoutLines workout={lines(top.workout, 6)} />
+              <button className="btn btn-primary mgp-act" onClick={() => onStartDraft(repeatDraft(top.workout))}>Repeat this workout</button>
+            </>
+          ) : (
+            <div className="mgp-meta">No {tab.toLowerCase()} {group.toLowerCase()} workout logged yet. Try the research session.</div>
           )}
+        </div>
+      )}
+
+      {section === 'plan' && (
+        <div className="card mgp-card grow">
+          {showWhy ? (
+            <ul className="mgp-why">
+              <li>{plan.goal}</li>
+              <li>{plan.effort}</li>
+              {plan.evidence.map((e) => <li key={e}>{e}</li>)}
+              <li>Sets are scaled to {Math.round(data.targets.factor * 100)}% of the standard dose. See Progress, Targets.</li>
+            </ul>
+          ) : (
+            plan.blocks.map((b, i) => (
+              <div key={i} className="mgp-block">
+                <div className="mgp-block-name">{b.name}</div>
+                <div className="mgp-block-line">
+                  {b.sets} × {b.reps} at {b.pct}%{b.kg ? ` = ${b.kg} kg` : ''} · rest {b.rest}
+                </div>
+              </div>
+            ))
+          )}
+          <div className="btn-row mgp-act">
+            <button className="btn btn-secondary" onClick={() => setShowWhy(!showWhy)}>{showWhy ? 'The session' : 'Why'}</button>
+            <button
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  onStartDraft(await researchDraft(plan, group, tab))
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              Do this session
+            </button>
+          </div>
+        </div>
+      )}
+
+      {section === 'history' && (
+        <>
+          {past.items.length === 0 ? (
+            <div className="empty-state"><p>No {tab.toLowerCase()} {group.toLowerCase()} workouts yet.</p></div>
+          ) : (
+            past.items.map((t) => (
+              <div key={t.id} className="card mgp-hist-card">
+                <div className="mgp-hist-head">
+                  <span>{fmtDate(t.date)}</span>
+                  <span>{t.volume.toLocaleString('en-GB')} kg · {t.sets} sets</span>
+                </div>
+                <WorkoutLines workout={lines(t.workout, 4)} />
+                <button className="mgp-again" onClick={() => onStartDraft(repeatDraft(t.workout))}>Repeat this workout</button>
+              </div>
+            ))
+          )}
+          <Pager {...past} />
         </>
       )}
-      <p className="mgp-foot">
-        Heavy, Mixed and Volume come from the weight on each set against your best on that lift, not total kilos. The research
-        sessions are a guide from group averages, not a prescription.
-      </p>
     </div>
   )
 }
