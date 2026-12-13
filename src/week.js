@@ -20,6 +20,12 @@ const addDays = (iso, n) => {
 }
 export const dayLabel = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
 const latest = (list) => list.reduce((best, x) => (!best || x.date > best.date ? x : best), null)
+const weekday = (iso) => new Date(iso + 'T12:00:00Z').getUTCDay() // 0 = Sunday
+
+// How far a planned run is, from its own text: "About 7 km" for the intervals, "Long run 8 km" for the long one.
+const runKm = (text) => Number((text.match(/About (\d+(?:\.\d+)?) km/) || text.match(/(\d+(?:\.\d+)?) km/) || [])[1]) || null
+const swimMetres = (text) => Number(((text.match(/^Swim ([\d,]+) m/) || [])[1] || '').replace(/,/g, '')) || null
+const BRICK_RUN_KM = 3 // the short run straight off the bike on the IM day
 
 // The 5-day block: a lift is done if it was logged in the last 5 days. The next one is the first not done, going round
 // in block order from the lift logged most recently.
@@ -53,6 +59,8 @@ export function buildWeek({ today, workouts = [], runs = [], rides = [], swims =
       kind: 'Run',
       date,
       title: hard ? (text.startsWith('VO2 test') ? 'VO2 test run' : text.startsWith('VO2 opener') ? 'VO2 opener' : 'VO2 4 x 4') : 'Long run',
+      km: runKm(text),
+      dist: runKm(text) ? `${runKm(text)} km` : '',
       by: dayLabel(date),
       detail: text,
       done: runs.some((r) => r.date === date),
@@ -60,35 +68,65 @@ export function buildWeek({ today, workouts = [], runs = [], rides = [], swims =
     })
   }
 
-  // one ride a week: due 7 days after the last one
+  // The IM day: the week's ride with a short run straight off it, on Saturday, or the next day without a planned run.
   const lastRide = latest(rides.filter((r) => r.date <= today))
-  const rideBy = lastRide ? addDays(lastRide.date, 7) : end
-  const nextKm = lastRide ? Math.min(Math.max(Math.round(lastRide.km + 10), 20), 40) : 30
-  items.push({
-    kind: 'Ride',
-    date: rideBy < today ? today : rideBy,
-    title: 'Bike ride',
-    by: rideBy <= today ? 'due now' : `by ${dayLabel(rideBy > end ? end : rideBy)}`,
-    detail: `Easy ride up to ${nextKm} km, heart rate under 140.${lastRide ? ` Last ride ${Math.round(lastRide.km)} km on ${dayLabel(lastRide.date)}.` : ''}`,
-    done: false
-  })
+  const rideKm = lastRide ? Math.min(Math.max(Math.round(lastRide.km + 10), 20), 40) : 30
+  const window = Array.from({ length: 7 }, (_, i) => addDays(today, i))
+  const busy = new Set(items.map((i) => i.date))
+  const imDay = window.find((d) => weekday(d) === 6 && !busy.has(d)) || window.find((d) => weekday(d) === 0 && !busy.has(d)) || window.find((d) => !busy.has(d) && d > today)
+  if (imDay) {
+    items.push({
+      kind: 'Ride',
+      date: imDay,
+      title: 'IM day',
+      km: rideKm,
+      dist: `${rideKm} + ${BRICK_RUN_KM} km`,
+      by: dayLabel(imDay),
+      detail: `Bike up to ${rideKm} km easy (heart rate under 140), then run ${BRICK_RUN_KM} km easy straight off the bike (under 148). It is practice for race day, not a hard session.${lastRide ? ` Last ride ${Math.round(lastRide.km)} km on ${dayLabel(lastRide.date)}.` : ''}`,
+      done: rides.some((r) => r.date === imDay) && runs.some((r) => r.date === imDay),
+      hold
+    })
+  }
 
   // the week's swim, unless the pool is closed to him
   const tuesday = Object.keys(SWIM_SESSIONS)
     .sort()
     .find((d) => d >= addDays(today, -1) && d <= end && swimAvailable(d))
   if (tuesday) {
-    items.push({ kind: 'Swim', date: tuesday, title: 'Swim', by: dayLabel(tuesday), detail: SWIM_SESSIONS[tuesday], done: swims.some((s) => s.date >= tuesday && s.date <= addDays(tuesday, 2)) })
+    const metres = swimMetres(SWIM_SESSIONS[tuesday])
+    items.push({ kind: 'Swim', date: tuesday, title: 'Swim', metres, dist: metres ? `${metres.toLocaleString('en-GB')} m` : '', by: dayLabel(tuesday), detail: SWIM_SESSIONS[tuesday], done: swims.some((s) => s.date >= tuesday && s.date <= addDays(tuesday, 2)) })
   }
   const closed = today <= NO_SWIM.to && end >= NO_SWIM.from
 
-  items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  // One full rest day: today when the body needs it, else the free day after a hard session, else the first free day.
+  const used = new Set(items.map((i) => i.date))
+  const free = window.filter((d) => !used.has(d))
+  const afterHard = free.find((d) => items.some((i) => i.title.startsWith('VO2') && i.date === addDays(d, -1)))
+  const restDay = hold ? free[0] : afterHard || free[0]
+
   const sports = new Set(items.map((i) => i.kind))
+  const total = (kind, field) => items.filter((i) => i.kind === kind).reduce((sum, i) => sum + (i[field] || 0), 0)
+  const imRun = items.some((i) => i.title === 'IM day') ? BRICK_RUN_KM : 0
+  const totals = { run: total('Run', 'km') + imRun, ride: total('Ride', 'km'), swim: total('Swim', 'metres') }
+
+  if (restDay) {
+    items.push({
+      kind: 'Rest',
+      date: restDay,
+      title: 'Rest day',
+      dist: '',
+      by: restDay === today ? 'today' : dayLabel(restDay),
+      detail: 'No run, ride, swim or lifting. Eat well and get to bed early.',
+      done: false
+    })
+  }
+  items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   return {
     from: today,
     to: end,
     lifts: liftBlock(workouts, today),
     items,
+    totals,
     sports: sports.size,
     note: closed
       ? 'No pool from 16 Dec to 4 Jan, so make it run and bike.'

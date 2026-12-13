@@ -101,13 +101,22 @@ function NextSeven({ week }) {
             <button className={`week-row${it.done ? ' done' : ''}`} onClick={() => setOpenRow(openRow === i ? null : i)}>
               <span className="week-check">{it.done ? '✓' : ''}</span>
               <SportIcon kind={it.kind} size={16} />
-              <span className="week-title">{it.title}</span>
-              {it.hold && !it.done ? <span className="week-hold">HOLD</span> : <span className="week-by">{it.done ? 'done' : it.by}</span>}
+              <span className="week-title">
+                {it.title}
+                {it.hold && !it.done ? <span className="week-hold">HOLD</span> : null}
+              </span>
+              <span className="week-dist">{it.dist}</span>
+              <span className="week-by">{it.done ? 'done' : it.by}</span>
             </button>
             {openRow === i && <div className="week-detail">{it.detail}</div>}
           </div>
         ))}
         {week.items.length === 0 && <div className="week-detail">Nothing planned.</div>}
+      </div>
+      <div className="week-totals">
+        <span>Run {week.totals.run} km</span>
+        <span>Bike {week.totals.ride} km</span>
+        <span>Swim {week.totals.swim ? `${week.totals.swim.toLocaleString('en-GB')} m` : 'none'}</span>
       </div>
       <div className="week-note">{week.note}</div>
     </div>
