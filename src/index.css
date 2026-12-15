@@ -2905,3 +2905,18 @@ button.list-main.link {
 }
 
 .chart-legend span { white-space: nowrap; }
+
+.cardio-chart + .cardio-chart { margin-top: 8px; padding-top: 8px; border-top: 1px solid #332e1d; }
+
+.cardio-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 2px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #d9c08a;
+}

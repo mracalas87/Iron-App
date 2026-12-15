@@ -1,19 +1,55 @@
 import { useEffect, useState } from 'react'
 import { CHART } from '../theme'
-import { ResponsiveContainer, ComposedChart, Bar, Cell, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
+import { ResponsiveContainer, ComposedChart, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { dailyVolume, syncRunsFromGarminCache } from '../db'
 import { readActivityHistory } from '../activityHistory'
 
-// Bar colours by kind of lifting day (see loadType.js). Blue is kept for the run line.
+// Bar colours by kind of lifting day (see loadType.js).
 const TYPE_COLOURS = { Heavy: CHART.heavy, Volume: CHART.volume, Mixed: CHART.teal }
 const NO_TYPE_COLOUR = CHART.axis
+
+const tipStyle = { background: CHART.tipBg, border: `1px solid ${CHART.grid}`, borderRadius: 8 }
 
 function formatDateShort(iso) {
   const d = new Date(iso + 'T00:00:00')
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
-// Last 30 days: kg lifted per day (coloured by heavy, volume or mixed) and run distance.
+// One small chart for one kind of cardio, on its own scale: a bar for each day it was done.
+function CardioChart({ title, data, dataKey, colour, unit, total }) {
+  const max = Math.max(...data.map((d) => d[dataKey] || 0))
+  return (
+    <div className="cardio-chart">
+      <div className="cardio-head">
+        <span style={{ color: colour }}>■ {title}</span>
+        <span>{total}</span>
+      </div>
+      <ResponsiveContainer width="100%" height={84}>
+        <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
+          <XAxis dataKey="label" tick={{ fill: CHART.axis, fontSize: 9 }} axisLine={{ stroke: CHART.grid }} tickLine={false} interval="preserveStartEnd" minTickGap={30} />
+          <YAxis
+            tick={{ fill: colour, fontSize: 10 }}
+            axisLine={false}
+            tickLine={false}
+            width={40}
+            tickCount={3}
+            tickFormatter={(v) => `${v}${unit}`}
+            domain={[0, unit === 'm' ? Math.max(500, Math.ceil(max / 100) * 100) : Math.max(5, Math.ceil(max))]}
+          />
+          <Tooltip contentStyle={tipStyle} labelStyle={{ color: CHART.text }} cursor={{ fill: CHART.text, opacity: 0.06 }} formatter={(value) => [`${value} ${unit}`, title]} />
+          <Bar dataKey={dataKey} fill={colour} radius={[2, 2, 0, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+const sum = (data, key) => data.reduce((s, d) => s + (d[key] || 0), 0)
+const count = (data, key) => data.filter((d) => d[key] != null).length
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+// Last 30 days: kg lifted per day (coloured by heavy, volume or mixed), then a small chart each for running, biking and swimming.
 export default function LiftChart({ refreshKey, bare = false }) {
   const [volumeData, setVolumeData] = useState([])
 
@@ -47,18 +83,17 @@ export default function LiftChart({ refreshKey, bare = false }) {
   const hasRuns = volumeData.some((d) => d.runKm != null)
   const hasRides = volumeData.some((d) => d.rideKm != null)
   const hasSwims = volumeData.some((d) => d.swimM != null)
-  const hasKm = hasRuns || hasRides
+  if (!hasLifts && !hasRuns && !hasRides && !hasSwims) return null
 
   return (
-    <>
-        {(hasLifts || hasKm || hasSwims) && (
-          <div className={bare ? undefined : 'card'} style={{ overflow: 'hidden' }}>
-            {!bare && (
-              <div style={{ fontSize: 12, color: 'var(--chalk-dim)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Last 30 days
-              </div>
-            )}
-            <div className="chart-legend">
+    <div className={bare ? undefined : 'card'} style={{ overflow: 'hidden' }}>
+      {!bare && <div className="dim-label">Last 30 days</div>}
+
+      {hasLifts && (
+        <div className="cardio-chart">
+          <div className="cardio-head">
+            <span>Lifting (kg)</span>
+            <span className="chart-legend" style={{ margin: 0 }}>
               {['Heavy', 'Volume', 'Mixed']
                 .filter((t) => volumeData.some((d) => d.volume > 0 && d.loadType === t))
                 .map((t) => (
@@ -71,114 +106,42 @@ export default function LiftChart({ refreshKey, bare = false }) {
                   <span style={{ color: NO_TYPE_COLOUR }}>■</span> Other
                 </span>
               )}
-              {hasRuns && (
-                <span>
-                  <span style={{ color: CHART.run }}>━</span> Run km
-                </span>
-              )}
-              {hasRides && (
-                <span>
-                  <span style={{ color: CHART.ride }}>━</span> Bike km
-                </span>
-              )}
-              {hasSwims && (
-                <span>
-                  <span style={{ color: CHART.swim }}>━</span> Swim m
-                </span>
-              )}
-            </div>
-            <ResponsiveContainer width="100%" height={180}>
-              <ComposedChart data={volumeData} margin={{ top: 8, right: hasKm ? 0 : 8, left: 0, bottom: 8 }}>
-                <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fill: CHART.axis, fontSize: 10 }}
-                  axisLine={{ stroke: CHART.grid }}
-                  tickLine={false}
-                  interval="preserveStartEnd"
-                  minTickGap={24}
-                />
-                <YAxis
-                  yAxisId="kg"
-                  tick={{ fill: CHART.axis, fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={36}
-                  tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v)}
-                />
-                {hasSwims && <YAxis yAxisId="m" orientation="right" hide domain={[0, (max) => Math.max(500, Math.ceil(max * 1.1))]} />}
-                {hasKm && (
-                  <YAxis
-                    yAxisId="km"
-                    orientation="right"
-                    tick={{ fill: CHART.axis, fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={30}
-                    domain={[0, (max) => Math.max(5, Math.ceil(max))]}
-                  />
-                )}
-                <Tooltip
-                  contentStyle={{ background: CHART.tipBg, border: `1px solid ${CHART.grid}`, borderRadius: 8 }}
-                  labelStyle={{ color: CHART.text }}
-                  cursor={{ fill: CHART.text, opacity: 0.06 }}
-                  formatter={(value, name, item) => {
-                    if (name === 'runKm') return [`${value} km`, 'Run']
-                    if (name === 'rideKm') return [`${value} km`, 'Bike']
-                    if (name === 'swimM') return [`${value} m`, 'Swim']
-                    const p = item && item.payload
-                    const detail = p && p.loadType ? ` · ${p.loadType}, median ${p.medianReps} reps, ${p.intensity}% of your best` : ''
-                    return [`${Number(value).toLocaleString()} kg${detail}`, 'Lifted']
-                  }}
-                />
-                <Bar yAxisId="kg" dataKey="volume" fill={CHART.volume} radius={[2, 2, 0, 0]} isAnimationActive={false}>
-                  {volumeData.map((d) => (
-                    <Cell key={d.date} fill={TYPE_COLOURS[d.loadType] || NO_TYPE_COLOUR} />
-                  ))}
-                </Bar>
-                {hasRides && (
-                  <Line
-                    yAxisId="km"
-                    dataKey="rideKm"
-                    type="monotone"
-                    stroke={CHART.ride}
-                    strokeWidth={2}
-                    connectNulls
-                    dot={{ r: 3, fill: CHART.ride, stroke: CHART.tipBg, strokeWidth: 1 }}
-                    activeDot={{ r: 5 }}
-                    isAnimationActive={false}
-                  />
-                )}
-                {hasSwims && (
-                  <Line
-                    yAxisId="m"
-                    dataKey="swimM"
-                    type="monotone"
-                    stroke={CHART.swim}
-                    strokeWidth={2}
-                    connectNulls
-                    dot={{ r: 3, fill: CHART.swim, stroke: CHART.tipBg, strokeWidth: 1 }}
-                    activeDot={{ r: 5 }}
-                    isAnimationActive={false}
-                  />
-                )}
-                {hasRuns && (
-                  <Line
-                    yAxisId="km"
-                    dataKey="runKm"
-                    type="monotone"
-                    stroke={CHART.run}
-                    strokeWidth={2}
-                    connectNulls
-                    dot={{ r: 3, fill: CHART.run, stroke: CHART.tipBg, strokeWidth: 1 }}
-                    activeDot={{ r: 5 }}
-                    isAnimationActive={false}
-                  />
-                )}
-              </ComposedChart>
-            </ResponsiveContainer>
+            </span>
           </div>
-        )}
-    </>
+          <ResponsiveContainer width="100%" height={130}>
+            <ComposedChart data={volumeData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+              <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
+              <XAxis dataKey="label" tick={{ fill: CHART.axis, fontSize: 9 }} axisLine={{ stroke: CHART.grid }} tickLine={false} interval="preserveStartEnd" minTickGap={30} />
+              <YAxis tick={{ fill: CHART.axis, fontSize: 10 }} axisLine={false} tickLine={false} width={40} tickCount={4} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v)} />
+              <Tooltip
+                contentStyle={tipStyle}
+                labelStyle={{ color: CHART.text }}
+                cursor={{ fill: CHART.text, opacity: 0.06 }}
+                formatter={(value, name, item) => {
+                  const p = item && item.payload
+                  const detail = p && p.loadType ? ` · ${p.loadType}, median ${p.medianReps} reps, ${p.intensity}% of your best` : ''
+                  return [`${Number(value).toLocaleString()} kg${detail}`, 'Lifted']
+                }}
+              />
+              <Bar dataKey="volume" fill={CHART.volume} radius={[2, 2, 0, 0]} isAnimationActive={false}>
+                {volumeData.map((d) => (
+                  <Cell key={d.date} fill={TYPE_COLOURS[d.loadType] || NO_TYPE_COLOUR} />
+                ))}
+              </Bar>
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {hasRuns && (
+        <CardioChart title="Run" data={volumeData} dataKey="runKm" colour={CHART.run} unit="km" total={`${Math.round(sum(volumeData, 'runKm') * 10) / 10} km · ${plural(count(volumeData, 'runKm'), 'run', 'runs')}`} />
+      )}
+      {hasRides && (
+        <CardioChart title="Bike" data={volumeData} dataKey="rideKm" colour={CHART.ride} unit="km" total={`${Math.round(sum(volumeData, 'rideKm') * 10) / 10} km · ${plural(count(volumeData, 'rideKm'), 'ride', 'rides')}`} />
+      )}
+      {hasSwims && (
+        <CardioChart title="Swim" data={volumeData} dataKey="swimM" colour={CHART.swim} unit="m" total={`${sum(volumeData, 'swimM').toLocaleString('en-GB')} m · ${plural(count(volumeData, 'swimM'), 'swim', 'swims')}`} />
+      )}
+    </div>
   )
 }
