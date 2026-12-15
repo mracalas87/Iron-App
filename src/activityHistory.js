@@ -41,3 +41,8 @@ export function mergeActivities(health) {
   }
   return Object.entries(store).map(([id, v]) => ({ id, ...v }))
 }
+
+// The swims and rides kept on this phone so far: [{ id, date, kind, km }].
+export function readActivityHistory() {
+  return Object.entries(read()).map(([id, v]) => ({ id, ...v }))
+}

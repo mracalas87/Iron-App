@@ -1,16 +1,88 @@
 import { useEffect, useState } from 'react'
 import ExercisePicker from './ExercisePicker'
-import { Pager } from './Pager'
-import { bestSet, MUSCLE_GROUPS } from '../db'
+import { bestSet, listWorkouts, MUSCLE_GROUPS } from '../db'
+import { buildReference, setKinds, typeFromCounts } from '../loadType'
 
-// One exercise on screen at a time, so logging needs no scrolling. `footer` is the save button.
+const TYPE_NAME = { heavy: 'Heavy', volume: 'Volume', mid: 'Mixed' }
+const KIND_TAG = { heavy: 'H', volume: 'V', mid: 'M', warm: 'w' }
+
+// Heavy, Mixed or Volume from the working sets entered so far, and what it would take to change it.
+function liveSession(workout, reference) {
+  if (!reference) return null
+  const kinds = setKinds(workout, reference)
+  const flat = kinds.flat().filter((k) => k && k !== 'warm')
+  const h = flat.filter((k) => k === 'heavy').length
+  const v = flat.filter((k) => k === 'volume').length
+  const n = flat.length
+  const type = typeFromCounts(h, v, n)
+  // how many more sets of one kind would make the session that type
+  const toReach = (target) => {
+    for (let x = 1; x <= 12; x++) {
+      const t = typeFromCounts(target === 'Heavy' ? h + x : h, target === 'Volume' ? v + x : v, n + x)
+      if (t === target) return x
+    }
+    return null
+  }
+  const awayFrom = (kind) => {
+    for (let x = 1; x <= 12; x++) {
+      const t = typeFromCounts(kind === 'Volume' ? h + x : h, kind === 'Heavy' ? v + x : v, n + x)
+      if (t !== kind) return x
+    }
+    return null
+  }
+  const sets = (x) => `${x} more ${x === 1 ? 'set' : 'sets'}`
+  let hint = 'Log a few working sets and this shows where the session is heading.'
+  if (n >= 2 && type === 'Heavy') {
+    const m = awayFrom('Heavy')
+    hint = `${h} of ${n} sets are heavy (5 reps or fewer, or near your best). Stay at 5 reps or fewer to keep it heavy${m ? `, or ${sets(m)} of 10 to 12 reps would make it Mixed` : ''}.`
+  } else if (n >= 2 && type === 'Volume') {
+    const m = awayFrom('Volume')
+    hint = `${v} of ${n} sets are volume (12+ reps, or light for you). Keep the reps up to keep it Volume${m ? `, or ${sets(m)} of 5 reps or fewer would make it Mixed` : ''}.`
+  } else if (n >= 2 && type === 'Mixed') {
+    const a = toReach('Heavy')
+    const b = toReach('Volume')
+    hint = `${h} heavy, ${v} volume, ${n - h - v} in between. ${a ? `${sets(a)} at 5 reps or fewer makes it Heavy` : ''}${a && b ? '; ' : ''}${b ? `${sets(b)} at 12+ reps makes it Volume` : ''}.`
+  }
+  return { kinds, h, v, n, type, hint }
+}
+
+// The session meter: a three-way indicator that moves as you log sets, so you can change course while you lift.
+function SessionMeter({ live }) {
+  if (!live) return null
+  return (
+    <div className="card meter-card">
+      <div className="live-bar">
+        {['Heavy', 'Mixed', 'Volume'].map((t) => (
+          <span key={t} className={`live-seg${live.type === t ? ' on' : ''}`}>
+            {t}
+          </span>
+        ))}
+      </div>
+      <div className="live-count">
+        {live.n ? `${live.h} heavy · ${live.v} volume · ${live.n} working sets` : 'No working sets yet'}
+      </div>
+      <div className="live-hint">{live.hint}</div>
+    </div>
+  )
+}
+
+// All the exercises of the workout on one page that scrolls. A meter at the top shows whether the session is turning out
+// Heavy, Mixed or Volume. `footer` is the save button.
 export default function WorkoutEditor({ workout, setWorkout, footer }) {
   const [addingExercise, setAddingExercise] = useState(false)
-  const [index, setIndex] = useState(0)
+  const [reference, setReference] = useState(null) // your best on each lift, from all saved workouts
   const [showMuscles, setShowMuscles] = useState(false)
   const [bestSets, setBestSets] = useState({}) // exerciseId -> { reps, weight } | null
 
   const exerciseIdsKey = workout.exercises.map((ex) => ex.exerciseId).join(',')
+
+  useEffect(() => {
+    let live = true
+    listWorkouts().then((all) => live && setReference(buildReference(all)))
+    return () => {
+      live = false
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -51,7 +123,6 @@ export default function WorkoutEditor({ workout, setWorkout, footer }) {
         { exerciseId: exercise.id, exerciseName: exercise.name, sets: [{ reps: '', weight: '' }] }
       ]
     }))
-    setIndex(workout.exercises.length)
     setAddingExercise(false)
   }
 
@@ -99,14 +170,10 @@ export default function WorkoutEditor({ workout, setWorkout, footer }) {
       ;[exercises[exIdx], exercises[to]] = [exercises[to], exercises[exIdx]]
       return { ...w, exercises }
     })
-    const to = exIdx + dir
-    if (to >= 0 && to < workout.exercises.length) setIndex(to)
   }
 
-  const exIdx = Math.min(index, Math.max(0, workout.exercises.length - 1))
-  const ex = workout.exercises[exIdx]
-  const best = ex ? bestSets[ex.exerciseId] : null
   const groups = workout.muscleGroups || []
+  const live = liveSession(workout, reference)
 
   return (
     <div className="fill">
@@ -129,61 +196,65 @@ export default function WorkoutEditor({ workout, setWorkout, footer }) {
         )}
       </div>
 
-      <div className="card ed-ex">
-        {addingExercise ? (
-          <ExercisePicker selected={null} onSelect={addExercise} onClear={() => setAddingExercise(false)} />
-        ) : !ex ? (
-          <div className="ed-empty">
-            <p>No exercises yet.</p>
+      <SessionMeter live={live} />
+
+      <div className="ed-scroll">
+        {workout.exercises.map((ex, exIdx) => {
+          const best = bestSets[ex.exerciseId]
+          return (
+            <div className="card ed-card" key={exIdx}>
+              <div className="ed-title">
+                <span className="ed-name">{ex.exerciseName}</span>
+                {workout.exercises.length > 1 && (
+                  <>
+                    <button type="button" className="key" aria-label={`Move ${ex.exerciseName} earlier`} disabled={exIdx === 0} onClick={() => moveExercise(exIdx, -1)}>
+                      ↑
+                    </button>
+                    <button type="button" className="key" aria-label={`Move ${ex.exerciseName} later`} disabled={exIdx === workout.exercises.length - 1} onClick={() => moveExercise(exIdx, 1)}>
+                      ↓
+                    </button>
+                  </>
+                )}
+                <button type="button" className="key" aria-label={`Remove ${ex.exerciseName}`} onClick={() => removeExercise(exIdx)}>
+                  ✕
+                </button>
+              </div>
+              <div className="ed-best">{best ? `Best ${best.reps} × ${best.weight} kg` : 'No best yet'}</div>
+              <div className="screen ed-sets">
+                {ex.sets.map((s, setIdx) => {
+                  const kind = live && live.kinds[exIdx] ? live.kinds[exIdx][setIdx] : null
+                  return (
+                    <div className="set-row" key={setIdx}>
+                      <div className="set-index">{setIdx + 1}</div>
+                      <input type="number" inputMode="numeric" placeholder="reps" value={s.reps} onChange={(e) => updateSet(exIdx, setIdx, 'reps', e.target.value)} />
+                      <input type="number" inputMode="decimal" placeholder="kg" value={s.weight} onChange={(e) => updateSet(exIdx, setIdx, 'weight', e.target.value)} />
+                      <span className={`set-tag ${kind || ''}`} title={kind ? (kind === 'warm' ? 'Warm-up, not counted' : `Counts as a ${TYPE_NAME[kind].toLowerCase()} set`) : ''}>
+                        {kind ? KIND_TAG[kind] : ''}
+                      </span>
+                      <button type="button" className="remove-set" aria-label="Remove set" onClick={() => removeSetRow(exIdx, setIdx)} disabled={ex.sets.length === 1} style={{ opacity: ex.sets.length === 1 ? 0.3 : 1 }}>
+                        ×
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+              <button type="button" className="btn btn-secondary" onClick={() => addSetRow(exIdx)}>
+                + Add set
+              </button>
+            </div>
+          )
+        })}
+
+        <div className="card ed-card">
+          {addingExercise ? (
+            <ExercisePicker selected={null} onSelect={addExercise} onClear={() => setAddingExercise(false)} />
+          ) : (
             <button type="button" className="btn btn-secondary" onClick={() => setAddingExercise(true)}>
               + Choose exercise
             </button>
-          </div>
-        ) : (
-          <>
-            <div className="ed-title">
-              <span className="ed-name">{ex.exerciseName}</span>
-              {workout.exercises.length > 1 && (
-                <>
-                  <button type="button" className="key" aria-label={`Move ${ex.exerciseName} earlier`} disabled={exIdx === 0} onClick={() => moveExercise(exIdx, -1)}>
-                    ↑
-                  </button>
-                  <button type="button" className="key" aria-label={`Move ${ex.exerciseName} later`} disabled={exIdx === workout.exercises.length - 1} onClick={() => moveExercise(exIdx, 1)}>
-                    ↓
-                  </button>
-                </>
-              )}
-              <button type="button" className="key" aria-label={`Remove ${ex.exerciseName}`} onClick={() => removeExercise(exIdx)}>
-                ✕
-              </button>
-            </div>
-            <div className="ed-best">{best ? `Best ${best.reps} × ${best.weight} kg` : 'No best yet'}</div>
-            <div className="screen ed-sets">
-              {ex.sets.map((s, setIdx) => (
-                <div className="set-row" key={setIdx}>
-                  <div className="set-index">{setIdx + 1}</div>
-                  <input type="number" inputMode="numeric" placeholder="reps" value={s.reps} onChange={(e) => updateSet(exIdx, setIdx, 'reps', e.target.value)} />
-                  <input type="number" inputMode="decimal" placeholder="kg" value={s.weight} onChange={(e) => updateSet(exIdx, setIdx, 'weight', e.target.value)} />
-                  <button type="button" className="remove-set" aria-label="Remove set" onClick={() => removeSetRow(exIdx, setIdx)} disabled={ex.sets.length === 1} style={{ opacity: ex.sets.length === 1 ? 0.3 : 1 }}>
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
-            <button type="button" className="btn btn-secondary" onClick={() => addSetRow(exIdx)}>
-              + Add set
-            </button>
-          </>
-        )}
+          )}
+        </div>
       </div>
-
-      {workout.exercises.length > 0 && !addingExercise && (
-        <Pager page={exIdx} pages={workout.exercises.length} setPage={setIndex} label={`Exercise ${exIdx + 1} / ${workout.exercises.length}`}>
-          <button type="button" className="key key-wide" onClick={() => setAddingExercise(true)}>
-            + Exercise
-          </button>
-        </Pager>
-      )}
       {footer}
     </div>
   )

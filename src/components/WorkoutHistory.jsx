@@ -13,6 +13,7 @@ import {
 import WorkoutEditor, { canSaveWorkout, cleanWorkout } from './WorkoutEditor'
 import ExercisesByCategory from './ExercisesByCategory'
 import { usePaged, Pager } from './Pager'
+import { buildReference, classifyDay } from '../loadType'
 import { readCachedWeightSessions, clock } from '../weights'
 
 function ModeToggle({ mode, setMode }) {
@@ -62,7 +63,6 @@ export default function WorkoutHistory({ onRepeat }) {
   const blockFor = (date) => blocks.find((b) => b.date === date) || null
   const list = usePaged(workouts, 6)
   const runList = usePaged(runs, 6)
-  const exList = usePaged(selected ? selected.exercises : [], 3)
 
   useEffect(() => {
     syncRunsFromGarminCache().then(refresh)
@@ -188,6 +188,7 @@ export default function WorkoutHistory({ onRepeat }) {
   // ---- Workout detail ----
   if (selected) {
     const hr = blockFor(selected.date)
+    const kind = classifyDay([selected], buildReference(workouts))
     return (
       <div className="fill">
         <div className="detail-head">
@@ -200,17 +201,24 @@ export default function WorkoutHistory({ onRepeat }) {
             </div>
           </div>
         </div>
-        <div className="card list-card">
-          {exList.items.map((ex, idx) => (
-            <div className="list-row" key={idx}>
-              <div className="list-main">
-                <b>{ex.exerciseName}</b>
-                <span>{ex.sets.map((x) => `${x.reps}×${x.weight}`).join('  ')}</span>
+        <div className="card full-card">
+          {kind && (
+            <div className="full-summary">
+              <span className={`type-chip ${kind.type.toLowerCase()}`}>{kind.type}</span>
+              <span>{selected.exercises.reduce((n, x) => n + x.sets.length, 0)} sets · {workoutVolume(selected).toLocaleString('en-GB')} kg</span>
+            </div>
+          )}
+          {selected.exercises.map((ex, idx) => (
+            <div className="full-ex" key={idx}>
+              <div className="full-ex-name">{ex.exerciseName}</div>
+              <div className="full-sets">
+                {ex.sets.map((x, i) => (
+                  <span key={i}>{x.reps}×{x.weight}</span>
+                ))}
               </div>
             </div>
           ))}
         </div>
-        <Pager {...exList} />
         <button className="btn btn-primary" onClick={() => handleRepeat(selected)}>Repeat this workout</button>
         <div className="btn-row">
           <button className="btn btn-secondary" onClick={() => startEdit(selected)}>Edit</button>

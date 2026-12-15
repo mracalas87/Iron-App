@@ -83,7 +83,7 @@ export default function MuscleGroupPage({ group, onBack, onStart, onStartDraft }
   const [tab, setTab] = useState('Heavy')
   const [section, setSection] = useState('top') // 'top' | 'plan' | 'history'
   const [showWhy, setShowWhy] = useState(false)
-  const past = usePaged(data ? data.typed.filter((x) => x.type === tab) : [], 2)
+  const past = usePaged(data ? data.typed.filter((x) => x.type === tab) : [], 1)
   const colour = (GROUP_STYLE[group] || {}).colour || '#9bb0c9'
 
   useEffect(() => {
@@ -139,7 +139,7 @@ export default function MuscleGroupPage({ group, onBack, onStart, onStartDraft }
                 <span>{tab === 'Heavy' ? ' best estimated max' : ' lifted'}</span>
               </div>
               <div className="mgp-meta">{fmtDate(top.date)} · {top.sets} sets · about {top.medianReps} reps · {top.intensity}% of best</div>
-              <WorkoutLines workout={lines(top.workout, 6)} />
+              <WorkoutLines workout={lines(top.workout, 99)} />
               <button className="btn btn-primary mgp-act" onClick={() => onStartDraft(repeatDraft(top.workout))}>Repeat this workout</button>
             </>
           ) : (
@@ -198,7 +198,7 @@ export default function MuscleGroupPage({ group, onBack, onStart, onStartDraft }
                   <span>{fmtDate(t.date)}</span>
                   <span>{t.volume.toLocaleString('en-GB')} kg · {t.sets} sets</span>
                 </div>
-                <WorkoutLines workout={lines(t.workout, 4)} />
+                <WorkoutLines workout={lines(t.workout, 99)} />
                 <button className="mgp-again" onClick={() => onStartDraft(repeatDraft(t.workout))}>Repeat this workout</button>
               </div>
             ))

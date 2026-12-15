@@ -7,6 +7,8 @@ export const CHART = {
   tipBg: '#23200f',
   run: '#ff9a4d',
   volume: '#9be15d',
+  ride: '#5aa9ff',
+  swim: '#d3a8ff',
   teal: '#5fd6c9',
   heavy: '#ff7a2f',
   heatNone: '#c9c0a8',

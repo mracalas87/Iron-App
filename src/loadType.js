@@ -90,3 +90,35 @@ export function classifyDay(dayWorkouts, reference) {
 
   return { type, intensity, medianReps, sets: sets.length, heavyShare, volumeShare }
 }
+
+// What each set of an unsaved workout counts as, one array per exercise: 'heavy', 'volume', 'mid' (neither), 'warm' (a
+// warm-up, left out), or null for a row not filled in yet. The same rules as classifyDay, so the live indicator while you
+// lift agrees with the label the finished workout gets.
+export function setKinds(workout, reference) {
+  return (workout.exercises || []).map((ex) => {
+    const rows = (ex.sets || []).map((s) => {
+      const weight = Number(s.weight)
+      const reps = Number(s.reps)
+      return weight > 0 && reps > 0 ? { weight, reps } : null
+    })
+    const top = Math.max(0, ...rows.filter(Boolean).map((s) => s.weight))
+    const best = reference.best.get(ex.exerciseId)
+    const history = reference.sessions.get(ex.exerciseId) || 0
+    return rows.map((s) => {
+      if (!s) return null
+      if (s.weight < WARMUP_BELOW * top) return 'warm'
+      const pct = Math.min(1.1, history >= 2 && best ? s.weight / best : fromReps(s.reps))
+      if (pct >= HEAVY_AT || s.reps <= 5) return 'heavy'
+      if (pct <= VOLUME_AT || s.reps >= 12) return 'volume'
+      return 'mid'
+    })
+  })
+}
+
+// The label for counts of heavy, volume and other working sets (the rule classifyDay uses).
+export function typeFromCounts(heavy, volume, total) {
+  if (!total) return null
+  if (heavy / total >= 0.5 && heavy > volume) return 'Heavy'
+  if (volume / total >= 0.5 && volume > heavy) return 'Volume'
+  return 'Mixed'
+}
